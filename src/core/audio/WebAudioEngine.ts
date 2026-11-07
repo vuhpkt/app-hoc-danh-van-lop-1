@@ -55,12 +55,14 @@ export class WebAudioEngine {
   }
 
   /**
-   * Tính toán độ dài khoảng nghỉ (Silence Gap) theo chuẩn sư phạm:
-   * delay = Math.round(60 + (1 - speed) * 900) ms
+   * Tính toán độ dài khoảng nghỉ (Silence Gap) theo chuẩn sư phạm trên toàn dải 0.5x - 1.2x
    */
   public static calculateSilencePadding(speed = 1.0): number {
     const clampedSpeed = Math.min(1.2, Math.max(0.2, speed));
-    return Math.round(60 + Math.max(0, 1 - clampedSpeed) * 900);
+    if (clampedSpeed <= 1.0) {
+      return Math.round(60 + (1 - clampedSpeed) * 900);
+    }
+    return Math.max(20, Math.round(60 - (clampedSpeed - 1) * 200));
   }
 
   /**
@@ -138,13 +140,14 @@ export class WebAudioEngine {
     label: string,
     tone: ToneType = 'ngang',
     durationMs = 450,
-    _speed = 1.0,
+    speed = 1.0,
     baseFrequency?: number
   ): Promise<void> {
     return new Promise((resolve) => {
       const ctx = this.getAudioContext();
       const now = ctx.currentTime;
-      const actualDuration = durationMs / 1000;
+      const safeSpeed = Math.min(1.2, Math.max(0.5, Number.isFinite(speed) ? speed : 1.0));
+      const actualDuration = durationMs / (1000 * safeSpeed);
 
       // Tính tần số cơ sở
       const lower = label.toLowerCase().trim();

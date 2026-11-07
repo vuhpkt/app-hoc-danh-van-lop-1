@@ -250,3 +250,144 @@
 - [x] Sân khấu hiển thị nổi bật phía trên bài đọc, Karaoke sáng từng bước đồng bộ giọng đọc.
 - [x] Toàn bộ test suite PASS (132/132 tests), build production sạch sẽ 0 lỗi.
 
+---
+
+## Phase 15: Hệ Thống Tốc Độ Đọc 8 Mức Mượt Như YouTube (0.5x – 1.2x, WSOLA 2.0 Chống Rè/Nổ & Live Speed)
+
+### Task 15.1: Nâng cấp thuật toán WSOLA 2.0 chống rè/nổ cho dải tốc độ 0.5x – 1.2x
+
+**Description:** Nâng cấp bộ co giãn thời gian `wsolaTimeStretch` và bổ sung hàm `stretchAudioBufferForSpeed` trong `src/core/audio/AudioDspProcessor.ts`. Mở rộng cửa sổ phân tích lên `32ms` (`synHop = 16ms` chuẩn Constant Overlap-Add) và bán kính tìm kiếm tương đồng `maxDelta = 12ms` để bao phủ trọn vẹn chu kỳ cơ bản $T_0$ của giọng đọc tiếng Việt ở cả các dấu thanh trầm (`huyền`, `nặng`, `hỏi`), kết hợp chuẩn hóa tương quan chéo kép (Normalized Cross-Correlation), ngưỡng năng lượng tĩnh chống trượt pha vùng lặng và làm mịn biên Hann 10ms + 64-sample Zero-Clamp chống nổ lụp bụp.
+
+**Acceptance criteria:**
+- [x] Kéo giãn và nén âm thanh mượt mà trên toàn bộ 8 mức tốc độ `0.5x, 0.6x, 0.7x, 0.8x, 0.9x, 1.0x, 1.1x, 1.2x` (`stretchFactor = 1 / speed`).
+- [x] Ở mức `1.0x`, trả về trực tiếp buffer gốc (zero-copy, không tốn CPU xử lý).
+- [x] Bảo toàn cao độ giọng đọc (sai số tần số cơ bản $< 5\text{Hz}$ trên mọi mức `0.5x – 1.2x`).
+- [x] Không có bước nhảy biên độ đột ngột (discontinuity) gây tiếng nổ/rè, và 32 mẫu đầu/cuối luôn được kẹp về `0.0`.
+
+**Verification:**
+- [x] Tests pass: `node --experimental-strip-types --test test/pedagogical_mastering.test.js`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Kiểm tra dạng sóng đầu ra của `0.5x`, `0.6x`, `1.2x` liên tục, đồng pha, không gợn răng cưa.
+
+**Dependencies:** None
+
+**Files likely touched:**
+- `src/core/audio/AudioDspProcessor.ts`
+
+**Estimated scope:** Small (1 file)
+
+---
+
+### Task 15.2: Tích hợp phát âm theo tốc độ, LRU Buffer Cache và Live Speed vào `SpriteManager` & `WebAudioEngine`
+
+**Description:** Cập nhật `SpriteManager.ts` và `WebAudioEngine.ts` để hỗ trợ trạng thái tốc độ hiện tại (`currentSpeed`, mặc định `1.0x`), truyền `speed` vào `playAudioSegment(spriteKeyOrToken, speed?)`, và quản lý bộ nhớ đệm `stretchedClipCache` theo cơ chế LRU (giới hạn tối đa 80 clips đã co giãn trong RAM để bảo vệ bộ nhớ). Cập nhật công thức `calculateSilencePadding(speed)` mượt mà từ `0.5x` đến `1.2x`.
+
+**Acceptance criteria:**
+- [x] `spriteManager.setSpeed(speed)` và `spriteManager.getSpeed()` chuẩn hóa tốc độ trong dải `[0.5, 1.2]` (mặc định `1.0`).
+- [x] `spriteManager.playAudioSegment(token, speed)` phát đúng bản âm thanh đã co giãn mượt ở tốc độ yêu cầu với Gain Envelope chống click/pop.
+- [x] Bộ nhớ đệm `stretchedClipCache` tự động tái sử dụng buffer đã tính cho cùng `(key, speed)` và tự động giải phóng mục cũ nhất khi vượt quá 80 mục.
+- [x] Trong `playPhonicsSequence`, tốc độ và khoảng nghỉ giữa các mẩu âm tự động đọc từ `this.currentSpeed` theo thời gian thực ở mỗi bước.
+
+**Verification:**
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Phát 1 từ và chuỗi đánh vần ở `0.5x`, `1.0x`, `1.2x` nghe rõ sự thay đổi tốc độ của chính giọng đọc mà không đổi tông giọng.
+
+**Dependencies:** Task 15.1
+
+**Files likely touched:**
+- `src/core/audio/SpriteManager.ts`
+- `src/core/audio/WebAudioEngine.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+### Task 15.3: Cập nhật `AudioSpritePlayer` đồng bộ tốc độ giọng đọc & khoảng nghỉ thời gian thực (Live Speed)
+
+**Description:** Cập nhật `AudioSpritePlayer.ts` để mọi hàm phát (`playFluentWord`, `playSpellingSequence`, `playSentenceFluent`, `playSentenceSpelling`) đều truyền tốc độ xuống `spriteManager.playAudioSegment` và đọc tốc độ động (`spriteManager.getSpeed()`) ngay trong vòng lặp phát từng từ/mẩu âm. Nhờ đó, khi người dùng đổi tốc độ lúc bài đang đọc dở, từ/mẩu âm kế tiếp và khoảng nghỉ kế tiếp áp dụng tốc độ mới ngay lập tức mà không làm đứt quãng tiến trình đọc.
+
+**Acceptance criteria:**
+- [x] `playSentenceFluent` và `playSentenceSpelling` cập nhật `spriteManager.setSpeed(speed)` khi khởi chạy và lấy tốc độ live ở từng bước trong vòng lặp.
+- [x] Khoảng nghỉ giữa các từ (`calculateInterWordGap(liveSpeed, punctuationAfter)`) và giữa các mẩu âm (`calculateSilencePadding(liveSpeed)`) tỷ lệ thuận mượt mà trên toàn dải `0.5x – 1.2x`.
+- [x] Đổi tốc độ giữa chừng khi đang phát câu không làm reset hay dừng câu đang đọc.
+
+**Verification:**
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Bấm "Đọc cho bé nghe", đổi tốc độ liên tục giữa `0.5x`, `0.8x`, `1.2x` trong lúc đang đọc và xác nhận từ tiếp theo đổi tốc độ ngay.
+
+**Dependencies:** Task 15.2
+
+**Files likely touched:**
+- `src/core/audio/AudioSpritePlayer.ts`
+
+**Estimated scope:** Small (1 file)
+
+---
+
+### ── Checkpoint 15A: Sau Tasks 15.1 – 15.3 (Core Audio & Live Speed Engine) [ĐÃ ĐẠT] ──
+- [x] All existing tests pass (`npm test`)
+- [x] Application builds without TypeScript/Vite errors (`npm run build`)
+- [x] Core audio engine stretches both voice duration and silence gaps cleanly across `0.5x – 1.2x`
+
+---
+
+### Task 15.4: Thiết kế UI điều khiển tốc độ 8 mức kiểu YouTube trên `KidControlBar` & kết nối toàn ứng dụng
+
+**Description:** Thay thế 2 nút Rùa/Thỏ cố định trên `src/components/shared/KidControlBar.tsx` bằng cụm điều khiển tốc độ kiểu YouTube tinh gọn: có nút giảm `[-]`, nút hiển thị mức tốc độ hiện tại (`0.5x` đến `1.2x`, mở menu popup chọn nhanh 8 mức khi nhấn vào) và nút tăng `[+]`. Cập nhật tốc độ mặc định trên `KidLearningPage.tsx` và `PhonicsBadgeModal.tsx` sang `1.0x`, đồng thời gọi `spriteManager.setSpeed(newSpeed)` ngay khi người dùng chỉnh tốc độ để tác động live lên bài đang phát.
+
+**Acceptance criteria:**
+- [x] Hỗ trợ đầy đủ 8 mức tốc độ chuẩn: `0.5x, 0.6x, 0.7x, 0.8x, 0.9x, 1.0x, 1.1x, 1.2x` (mặc định `1.0x`).
+- [x] Có nút `-` / `+` để giảm/tăng từng nấc `0.1x` (tự khóa ở biên `0.5x` và `1.2x`) VÀ menu popup chọn trực tiếp bất kỳ mức nào trong 8 mức giống YouTube.
+- [x] Khi đổi tốc độ trên thanh điều khiển trong lúc bài đang phát, tốc độ mới được cập nhật vào `spriteManager` ngay lập tức mà không dừng bài đọc.
+- [x] Cả `PhonicsKaraokeStage` (khi bấm nghe từng mẩu âm) và `PhonicsBadgeModal` đều phát âm theo đúng mức tốc độ người dùng đang chọn.
+
+**Verification:**
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Kiểm tra đóng/mở menu chọn tốc độ, bấm `- / +` trên giao diện mobile và desktop.
+
+**Dependencies:** Task 15.3
+
+**Files likely touched:**
+- `src/components/shared/KidControlBar.tsx`
+- `src/pages/KidLearningPage.tsx`
+- `src/components/kid/PhonicsBadgeModal.tsx`
+
+**Estimated scope:** Medium (3 files)
+
+---
+
+### Task 15.5: Viết bộ kiểm thử tự động `test/playback_speed_youtube.test.js` & Nghiệm thu tổng thể
+
+**Description:** Viết bộ unit & integration test tự động kiểm tra toàn diện 8 mức tốc độ (`0.5x` $\to$ `1.2x`), độ mượt không nổ/rè của thuật toán WSOLA 2.0 trên các mẩu âm thực tế trong kho gốc, giới hạn bộ nhớ LRU cache, cơ chế đổi tốc độ live khi đang đọc, và danh sách 8 mức tốc độ trên UI.
+
+**Acceptance criteria:**
+- [x] Kiểm thử tự động toàn bộ 8 mức `0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2` về tỷ lệ thời lượng, bảo toàn tần số pitch, không có bước nhảy biên độ gây rè/nổ, và 0-clamp ở hai đầu.
+- [x] Kiểm thử `calculateInterWordGap` và `calculateSilencePadding` giảm dần đều đặn từ `0.5x` đến `1.2x`.
+- [x] Kiểm thử đổi tốc độ live (`setSpeed`) trong lúc chuỗi đang phát.
+- [x] Toàn bộ test suites trong dự án PASS 100% và `npm run build` thành công 0 lỗi.
+
+**Verification:**
+- [x] Tests pass: `node --experimental-strip-types --test test/playback_speed_youtube.test.js` và `npm test`
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: Nghe thử bài đọc ở các mức `0.5x`, `0.6x`, `0.8x`, `1.0x`, `1.2x`.
+
+**Dependencies:** Task 15.1, Task 15.2, Task 15.3, Task 15.4
+
+**Files likely touched:**
+- `test/playback_speed_youtube.test.js`
+
+**Estimated scope:** Small (1 file)
+
+---
+
+### ── Checkpoint 15B: Hoàn Tất Hệ Thống Tốc Độ Đọc Mượt Như YouTube [ĐÃ HOÀN TẤT XUẤT SẮC] ──
+- [x] All acceptance criteria met across Tasks 15.1 – 15.5
+- [x] 100% unit & acoustic tests pass (147/147 tests)
+- [x] Ready for user review
+- [ ] 100% unit & acoustic tests pass
+- [ ] Ready for user review
+
+

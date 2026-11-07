@@ -34,15 +34,22 @@ export class AudioSpritePlayer {
   private static activeDelayResolvers: Array<() => void> = [];
 
   /**
-   * Tính toán khoảng nghỉ tự nhiên giữa các từ:
+   * Tính toán khoảng nghỉ tự nhiên giữa các từ trên toàn dải 0.5x - 1.2x:
+   * - Tốc độ 1.2x: ~80ms
+   * - Tốc độ 1.1x: ~120ms
    * - Tốc độ 1.0x: ~160ms
    * - Tốc độ 0.8x: ~310ms (chuẩn SGK Lớp 1)
    * - Tốc độ 0.6x: ~460ms (chậm cho bé mới làm quen)
+   * - Tốc độ 0.5x: ~535ms
    * - Dấu phẩy (,): +150ms
    * - Dấu chấm (.), than (!), hỏi (?), xuống dòng thơ (\n): +320ms
    */
   public static calculateInterWordGap(speed = 0.8, punctuationAfter?: string): number {
-    const baseGap = Math.round(160 + Math.max(0, 1 - speed) * 750);
+    const clampedSpeed = Math.min(1.2, Math.max(0.5, Number.isFinite(speed) ? speed : 0.8));
+    const baseGap =
+      clampedSpeed <= 1.0
+        ? Math.round(160 + (1 - clampedSpeed) * 750)
+        : Math.max(60, Math.round(160 - (clampedSpeed - 1) * 400));
     if (!punctuationAfter) return baseGap;
 
     if (punctuationAfter === '\n' || /[.!?]/.test(punctuationAfter)) {
@@ -202,8 +209,9 @@ export class AudioSpritePlayer {
     onComplete?: () => void,
     useRealAudio = true
   ): { stop: () => void } {
+    spriteManager.setSpeed(speed);
     if (useRealAudio) {
-      spriteManager.playAudioSegment(breakdown.raw).then(() => {
+      spriteManager.playAudioSegment(breakdown.raw, spriteManager.getSpeed()).then(() => {
         onComplete?.();
       });
       return {
@@ -249,13 +257,13 @@ export class AudioSpritePlayer {
   /**
    * 3. PHÁT ĐỌC TRƠN CẢ CÂU (Fluent Sentence Reading - Karaoke Mode)
    * - Tự động nạp trước 100% âm thanh trước khi phát
-   * - Phát tuần tự từng từ trong câu
-   * - Chèn khoảng nghỉ tự nhiên giữa các từ (~150ms ở tốc độ 1.0x)
+   * - Phát tuần tự từng từ trong câu theo tốc độ hiện hành (live speed)
+   * - Chèn khoảng nghỉ tự nhiên giữa các từ (~160ms ở tốc độ 1.0x)
    * - Kích hoạt callback onWordChange(index) theo thời gian thực để highlight chữ
    */
   public static playSentenceFluent(
     words: { text: string; breakdown?: PhonicsBreakdown; punctuationAfter?: string }[],
-    speed = 0.8,
+    speed = 1.0,
     onWordChange?: (index: number) => void,
     onComplete?: () => void,
     useRealAudio = true,
@@ -263,6 +271,7 @@ export class AudioSpritePlayer {
   ): { stop: () => void } {
     this.sentencePlaybackId++;
     const currentId = this.sentencePlaybackId;
+    spriteManager.setSpeed(speed);
 
     const run = async () => {
       // 1. Tải trước toàn bộ âm thanh của câu trước khi nhảy vào đọc!
@@ -282,18 +291,24 @@ export class AudioSpritePlayer {
 
         onWordChange?.(i);
 
+        // Đọc tốc độ live ở mỗi từ để áp dụng tức thì khi người dùng đổi tốc độ giữa câu
+        const liveSpeed = spriteManager.getSpeed();
+
         if (useRealAudio) {
-          await spriteManager.playAudioSegment(cleanWord);
+          await spriteManager.playAudioSegment(cleanWord, liveSpeed);
         } else {
           const tone = item.breakdown?.tone || 'ngang';
-          await webAudioEngine.playSyntheticTone(cleanWord, tone, 500, 1.0);
+          await webAudioEngine.playSyntheticTone(cleanWord, tone, 500, liveSpeed);
         }
 
         if (currentId !== this.sentencePlaybackId) return;
 
-        // Chèn khoảng nghỉ giữa 2 từ (có tính dấu câu hoặc ngắt dòng bài thơ)
+        // Chèn khoảng nghỉ giữa 2 từ (có tính dấu câu hoặc ngắt dòng bài thơ) theo tốc độ live
         if (i < words.length - 1) {
-          const gapMs = AudioSpritePlayer.calculateInterWordGap(speed, item.punctuationAfter);
+          const gapMs = AudioSpritePlayer.calculateInterWordGap(
+            spriteManager.getSpeed(),
+            item.punctuationAfter
+          );
           await this.cancellableSleep(gapMs);
         }
       }
@@ -319,12 +334,12 @@ export class AudioSpritePlayer {
 
   /**
    * 4. PHÁT ĐÁNH VẦN TỪNG TỪ TRONG CẢ CÂU (Spelling Sentence Reading)
-   * - Lần lượt đánh vần chi tiết từng từ trong câu
+   * - Lần lượt đánh vần chi tiết từng từ trong câu theo tốc độ hiện hành (live speed)
    * - Báo cả vị trí từ đang đánh vần và mẩu âm (sub-step) đang phát để hiển thị Tooltip/Badge
    */
   public static playSentenceSpelling(
     words: { text: string; breakdown?: PhonicsBreakdown; punctuationAfter?: string }[],
-    speed = 0.8,
+    speed = 1.0,
     onStepChange?: (wordIdx: number, subStepIdx: number, subStepLabel: string) => void,
     onComplete?: () => void,
     useRealAudio = true,
@@ -332,8 +347,7 @@ export class AudioSpritePlayer {
   ): { stop: () => void } {
     this.sentencePlaybackId++;
     const currentId = this.sentencePlaybackId;
-
-    const intraPhonemeGapMs = SpriteManager.calculateSilencePadding(speed);
+    spriteManager.setSpeed(speed);
 
     const run = async () => {
       if (useRealAudio) {
@@ -375,27 +389,36 @@ export class AudioSpritePlayer {
           const stepLabel = breakdown.spellingFormula[s];
           onStepChange?.(i, s, stepLabel);
 
+          const liveSpeed = spriteManager.getSpeed();
+
           if (useRealAudio) {
-            await spriteManager.playAudioSegment(stepLabel);
+            await spriteManager.playAudioSegment(stepLabel, liveSpeed);
           } else {
             const isLast = s === breakdown.spellingFormula.length - 1;
             const isTone = stepLabel === breakdown.toneName && breakdown.tone !== 'ngang';
             const stepTone = isTone || isLast ? breakdown.tone : 'ngang';
-            await webAudioEngine.playSyntheticTone(stepLabel, stepTone, 450, 1.0);
+            await webAudioEngine.playSyntheticTone(stepLabel, stepTone, 450, liveSpeed);
           }
 
           if (currentId !== this.sentencePlaybackId) return;
 
-          // Khoảng nghỉ giữa các mẩu âm trong 1 từ
+          // Khoảng nghỉ giữa các mẩu âm trong 1 từ theo tốc độ live
           if (s < breakdown.spellingFormula.length - 1) {
+            const intraPhonemeGapMs = SpriteManager.calculateSilencePadding(
+              spriteManager.getSpeed()
+            );
             await this.cancellableSleep(intraPhonemeGapMs);
           }
         }
 
-        // Khoảng nghỉ dài hơn giữa 2 từ khác nhau (có tính dấu câu hoặc ngắt dòng bài thơ)
+        // Khoảng nghỉ dài hơn giữa 2 từ khác nhau (có tính dấu câu hoặc ngắt dòng bài thơ) theo tốc độ live
         if (i < words.length - 1) {
           onStepChange?.(i, -1, '');
-          const gapMs = AudioSpritePlayer.calculateInterWordGap(speed, item.punctuationAfter) + 120;
+          const gapMs =
+            AudioSpritePlayer.calculateInterWordGap(
+              spriteManager.getSpeed(),
+              item.punctuationAfter
+            ) + 120;
           await this.cancellableSleep(gapMs);
         }
       }

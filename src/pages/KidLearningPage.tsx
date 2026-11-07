@@ -44,7 +44,7 @@ export const KidLearningPage: React.FC = () => {
   const [activeSubStepLabel, setActiveSubStepLabel] = useState<string>('');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [readingMode, setReadingMode] = useState<ReadingMode>('fluent');
-  const [speed, setSpeed] = useState<number>(0.8);
+  const [speed, setSpeed] = useState<number>(1.0);
   const [selectedToken, setSelectedToken] = useState<Token | null>(null);
   const [showParentModal, setShowParentModal] = useState<boolean>(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState<boolean>(false);
@@ -317,12 +317,18 @@ export const KidLearningPage: React.FC = () => {
     }
   }, [handleStop, syllablesOnly, readingMode, speed]);
 
+  // Đổi tốc độ trực tiếp (live speed) ngay cả khi đang phát bài mà không ngắt quãng
+  const handleSpeedChange = useCallback((newSpeed: number) => {
+    setSpeed(newSpeed);
+    spriteManager.setSpeed(newSpeed);
+  }, []);
+
   // Tương tác 1-chạm trên sân khấu: Bé bấm vào từng mẩu âm để nghe lại mẩu âm riêng
   const handleStageStepClick = (stepIndex: number, stepLabel: string) => {
     handleStop();
     setActiveSubStepIndex(stepIndex);
     setActiveSubStepLabel(stepLabel);
-    spriteManager.playAudioSegment(stepLabel).then(() => {
+    spriteManager.playAudioSegment(stepLabel, speed).then(() => {
       setActiveSubStepIndex(-1);
       setActiveSubStepLabel('');
     });
@@ -537,7 +543,7 @@ export const KidLearningPage: React.FC = () => {
           setSelectedToken(null);
           setReadingMode(m);
         }}
-        onSpeedChange={setSpeed}
+        onSpeedChange={handleSpeedChange}
       />
 
       {/* POPUP BÓC TÁCH NGỮ ÂM KHI CHẠM VÀO TỪ TRONG CHẾ ĐỘ ĐỌC TRƠN */}

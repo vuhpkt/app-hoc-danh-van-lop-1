@@ -202,6 +202,58 @@ Dự án phát triển ứng dụng web/PWA học đánh vần chuẩn SGK Lớp
 
 ---
 
+### Phase 15: Hệ Thống Tốc Độ Đọc 8 Mức Mượt Như YouTube (0.5x – 1.2x, WSOLA Chống Rè/Nổ & Đổi Tốc Độ Thời Gian Thực)
+
+#### 15.1. Overview (Tổng Quan Mục Tiêu)
+Nâng cấp toàn diện tính năng điều chỉnh tốc độ đọc từ 2 mức tĩnh (Rùa/Thỏ chỉ đổi khoảng nghỉ) lên **8 mức tốc độ chuẩn (`0.5x, 0.6x, 0.7x, 0.8x, 0.9x, 1.0x, 1.1x, 1.2x`, mặc định `1.0x`)** giống trình phát YouTube. Hệ thống tác động đồng thời lên cả **tốc độ phát âm của từng từ/mẩu âm** (giữ nguyên cao độ giọng cô giáo tự nhiên, không trầm/chóe, không nổ lụp bụp hay rè tiếng ở `0.5x–0.7x`) lẫn **khoảng nghỉ giữa các từ/âm**, đồng thời cho phép đổi tốc độ **trực tiếp (live)** ngay khi đang phát bài mà không làm ngắt quãng câu đọc.
+
+#### 15.2. Architecture Decisions (Quyết Định Kiến Trúc)
+1. **Nâng cấp thuật toán WSOLA Chuẩn Giọng Nói Thanh Điệu (Pitch-Period Aligned WSOLA 2.0):**
+   - *Nguyên nhân gây rè/nổ ở `0.5x–0.7x` hiện tại:* Cửa sổ `winSize = 20ms` và bán kính tìm kiếm `maxDelta = 5ms` nhỏ hơn 1 chu kỳ cơ bản $T_0$ của giọng nữ ở thanh trầm (`huyền`, `nặng`, `hỏi` có $f_0 \approx 110\text{–}150\text{Hz} \Rightarrow T_0 \approx 6.7\text{–}9.1\text{ms}$), gây lệch pha (comb-filtering / rè kim loại) khi kéo giãn $1.67\times - 2.0\times$ (`0.6x - 0.5x`). Ngoài ra, vùng im lặng/năng lượng thấp bị nhiễu làm nhảy vị trí ghép nối.
+   - *Giải pháp:* Mở rộng cửa sổ WSOLA lên **`32ms`** (`synHop = 16ms` đạt chuẩn Constant Overlap-Add $\text{Hann}_{50\%} \equiv 1.0$), bán kính tìm kiếm **`maxDelta = 12ms`** (bao phủ chu kỳ âm cơ bản xuống tới $83\text{Hz}$), chuẩn hóa tương quan chéo kép (Normalized Cross-Correlation trên cả `cand` và `ref` kèm ngưỡng năng lượng tĩnh tránh nhảy pha ở vùng lặng) và áp dụng lại cửa sổ làm mịn **Hann 10ms + 64-sample Zero-Clamp + Soft Limiter** sau khi co giãn.
+2. **Bảo vệ Phụ Âm Đầu & Hơi Thở Khi Co Giãn Thời Lượng (`stretchAudioBufferForSpeed`):**
+   - Chỉ co giãn phần lõi phát âm hoặc co giãn mượt với bảo toàn biên đầu/cuối, không nhân đôi phụ âm bật hơi (plosives) gây tiếng "lụp bụp", giữ nguyên 100% ở `speed = 1.0x` (zero-copy, 0ms CPU).
+3. **Bộ Nhớ Đệm AudioBuffer Theo Tốc Độ Có Giới Hạn RAM (Bounded LRU Speed Buffer Cache):**
+   - Lưu các `AudioBuffer` đã co giãn theo khóa `${key}@${speed.toFixed(1)}` với giới hạn tối đa **80 clips trong RAM** ($\sim 2.5\text{MB}$), tự động thu hồi clip cũ nhất (LRU eviction) khi vượt ngưỡng để tuyệt đối không làm phình RAM khi người dùng đổi qua lại nhiều mức tốc độ.
+4. **Đổi Tốc Độ Thời Gian Thực Không Ngắt Quãng (Live Speed Getter / Reactive Playback):**
+   - Thay vì truyền giá trị `speed` tĩnh một lần khi bấm Play, `SpriteManager` và `AudioSpritePlayer` đọc tốc độ động qua `getLiveSpeed()` ở mỗi bước từ/âm và mỗi khoảng nghỉ. Khi người dùng bấm `- / +` hoặc chọn menu tốc độ lúc đang đọc, từ/âm tiếp theo áp dụng tốc độ mới ngay lập tức.
+5. **Giao Diện Chọn Tốc Độ Kiểu YouTube Trên `KidControlBar.tsx`:**
+   - Cụm nút tinh gọn gồm: nút giảm `[-]`, nút trung tâm hiển thị tốc độ hiện tại (ví dụ `1.0x (Chuẩn)` / `0.6x`) khi bấm vào sẽ mở **Menu Popup 8 mức (`0.5x` $\to$ `1.2x`)** có dấu tích ở mức đang chọn, và nút tăng `[+]`.
+
+#### 15.3. Dependency Graph (Sơ Đồ Phụ Thuộc)
+```
+Task 15.1: Nâng cấp DSP WSOLA 2.0 chống rè/nổ cho dải 0.5x - 1.2x (AudioDspProcessor.ts)
+    │
+    ▼
+Task 15.2: Tích hợp co giãn tốc độ + LRU Cache + Live Speed vào SpriteManager & WebAudioEngine
+    │
+    ▼
+Task 15.3: Cập nhật AudioSpritePlayer co giãn cả giọng đọc & khoảng nghỉ theo tốc độ động (live)
+    │
+    ▼
+Task 15.4: Thiết kế UI chọn tốc độ 8 mức kiểu YouTube trên KidControlBar & kết nối KidLearningPage / Modals
+    │
+    ▼
+Task 15.5: Kiểm thử tự động toàn diện (Độ mượt sóng âm 0.5x-1.2x, Live Speed, UI) & Build Production
+```
+
+#### 15.4. Danh Sách Tasks Chi Tiết
+- [x] **Task 15.1:** Nâng cấp thuật toán WSOLA 2.0 chống rè/nổ trên dải `0.5x – 1.2x` trong `AudioDspProcessor.ts`.
+- [x] **Task 15.2:** Tích hợp bộ phát co giãn tốc độ (`playAudioSegment(token, speed)`), LRU Cache giới hạn RAM và `currentSpeed` vào `SpriteManager.ts` & `WebAudioEngine.ts`.
+- [x] **Task 15.3:** Cập nhật `AudioSpritePlayer.ts` đồng bộ tốc độ giọng đọc + khoảng nghỉ (hỗ trợ đổi tốc độ live khi đang đọc).
+- [x] **Task 15.4:** Xây dựng cụm điều khiển tốc độ 8 mức (`0.5x` $\to$ `1.2x`, mặc định `1.0x`) kiểu YouTube trên `KidControlBar.tsx` và kết nối `KidLearningPage.tsx`, `PhonicsBadgeModal.tsx`.
+- [x] **Task 15.5:** Viết bộ kiểm thử tự động `test/playback_speed_youtube.test.js` & nghiệm thu toàn bộ test suites + build production.
+
+#### Checkpoint 15A (Sau Task 15.1 – 15.3: Audio Engine & DSP Core) [ĐÃ ĐẠT]
+- [x] Mọi mức tốc độ `0.5x, 0.6x, ..., 1.2x` co giãn đúng tỷ lệ thời lượng, bảo toàn cao độ (sai số $< 5\text{Hz}$), bước nhảy mẫu liên tiếp $\Delta < 0.15$ (không có cliff/pop), biên độ đầu/cuối bằng `0.0`.
+- [x] Đổi tốc độ khi đang chạy chuỗi đọc áp dụng ngay ở từ/âm kế tiếp.
+
+#### Checkpoint 15B (Sau Task 15.4 – 15.5: UI & End-to-End) [ĐÃ HOÀN TẤT XUẤT SẮC]
+- [x] Giao diện chọn 8 mức tốc độ (`0.5x` $\to$ `1.2x`, mặc định `1.0x`) hoạt động mượt trên cả mobile và desktop.
+- [x] 100% unit tests PASS (147/147 tests), `npm run build` 0 lỗi.
+
+---
+
 ## 4. Risks and Mitigations (Rủi Ro & Biện Pháp Kiểm Soát)
 
 | Rủi ro | Mức độ | Biện pháp kiểm soát |

@@ -11,7 +11,7 @@ interface PhonicsBadgeModalProps {
   onClose: () => void;
 }
 
-export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, speed = 0.8, onClose }) => {
+export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, speed = 1.0, onClose }) => {
   const [activeStepIdx, setActiveStepIdx] = useState<number>(-1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
@@ -49,7 +49,7 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
   // Phát từng mẩu âm riêng rẽ khi bé chạm vào huy hiệu
   const handlePlaySingleSegment = (segment: string) => {
     audioManager.playClickSound();
-    spriteManager.playAudioSegment(segment);
+    spriteManager.playAudioSegment(segment, speed);
   };
 
   return (
