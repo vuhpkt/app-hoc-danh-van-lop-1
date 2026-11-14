@@ -99,7 +99,7 @@ function runAudit() {
   if (!fs.existsSync(TEMP_DIR)) fs.mkdirSync(TEMP_DIR, { recursive: true });
 
   console.log('='.repeat(85));
-  console.log('🔍 FORENSIC ACOUSTIC AUDIT: 28 CONSONANTS (GRADE 1 VIETNAMESE PHONICS)');
+  console.log(`🔍 FORENSIC ACOUSTIC AUDIT: ${CONSONANTS.length} CONSONANTS (GRADE 1 VIETNAMESE PHONICS)`);
   console.log('='.repeat(85));
   console.log(
     'Key'.padEnd(16) +
@@ -114,57 +114,70 @@ function runAudit() {
 
   const defects = [];
 
-  for (const c of CONSONANTS) {
-    const mp3Name = `${c.key}.mp3`;
-    let targetPath = path.join(RAW_DIR, mp3Name);
-    if (!fs.existsSync(targetPath)) {
-      targetPath = path.join(BACKUP_DIR, mp3Name);
-    }
-
-    if (!fs.existsSync(targetPath)) {
-      console.log(`${c.key.padEnd(16)} ❌ FILE MISSING!`);
-      defects.push({ ...c, issue: 'FILE_MISSING' });
-      continue;
-    }
-
-    const tempWav = path.join(TEMP_DIR, `${c.key}.wav`);
-    execSync(`"${ffmpegPath}" -y -v error -i "${targetPath}" -ac 1 -ar 24000 "${tempWav}"`);
-    const wavBuffer = fs.readFileSync(tempWav);
-    const { samples } = extractPcmFromWav(wavBuffer);
-    const { peak, activeDurationMs, totalDurationMs } = calculateAcoustics(samples, 24000);
-
-    let status = '✅ OK';
-    let issue = null;
-
-    if (c.key === 'am_dau__gh' && c.currentPrompt !== 'gờ') {
-      status = '❌ DEFECT (ghờ -> "gâu")';
-      issue = 'MISREAD_AS_FOREIGN_WORD';
-      defects.push({ ...c, activeDurationMs, peak, issue });
-    } else if (c.key === 'am_dau__ngh' && c.currentPrompt !== 'ngờ') {
-      status = '⚠️ PROMPT_NGHỜ';
-      issue = 'NON_STANDARD_SYLLABLE';
-      defects.push({ ...c, activeDurationMs, peak, issue });
-    } else if (activeDurationMs < 200) {
-      status = '⚠️ TOO_SHORT';
-      issue = 'ACTIVE_DURATION_UNDER_200MS';
-      defects.push({ ...c, activeDurationMs, peak, issue });
-    }
-
-    console.log(
-      c.key.padEnd(16) +
-      c.letter.padEnd(8) +
-      c.standardSound.padEnd(12) +
-      c.currentPrompt.padEnd(10) +
-      `${activeDurationMs}ms`.padEnd(12) +
-      peak.toFixed(2).padEnd(8) +
-      status
-    );
-  }
-
-  // Cleanup temp dir
   try {
-    fs.rmSync(TEMP_DIR, { recursive: true, force: true });
-  } catch {}
+    for (const c of CONSONANTS) {
+      const mp3Name = `${c.key}.mp3`;
+      const rawPath = path.join(RAW_DIR, mp3Name);
+      const backupPath = path.join(BACKUP_DIR, mp3Name);
+
+      if (!fs.existsSync(rawPath) || fs.statSync(rawPath).size <= 0) {
+        console.log(`${c.key.padEnd(16)} ❌ FILE MISSING IN raw-audio/!`);
+        defects.push({ ...c, issue: 'FILE_MISSING_RAW' });
+        continue;
+      }
+      if (!fs.existsSync(backupPath) || fs.statSync(backupPath).size <= 0) {
+        console.log(`${c.key.padEnd(16)} ❌ FILE MISSING IN raw-audio-backup/!`);
+        defects.push({ ...c, issue: 'FILE_MISSING_BACKUP' });
+        continue;
+      }
+
+      const tempWav = path.join(TEMP_DIR, `${c.key}.wav`);
+      execSync(`"${ffmpegPath}" -y -v error -i "${rawPath}" -ac 1 -ar 24000 "${tempWav}"`);
+      const wavBuffer = fs.readFileSync(tempWav);
+      const { samples } = extractPcmFromWav(wavBuffer);
+      const { peak, activeDurationMs } = calculateAcoustics(samples, 24000);
+
+      let status = '✅ OK';
+      let issue = null;
+
+      if (c.key === 'am_dau__gh' && c.currentPrompt !== 'gờ') {
+        status = '❌ DEFECT (ghờ -> "gâu")';
+        issue = 'MISREAD_AS_FOREIGN_WORD';
+        defects.push({ ...c, activeDurationMs, peak, issue });
+      } else if (c.key === 'am_dau__ngh' && c.currentPrompt !== 'ngờ') {
+        status = '⚠️ PROMPT_NGHỜ';
+        issue = 'NON_STANDARD_SYLLABLE';
+        defects.push({ ...c, activeDurationMs, peak, issue });
+      } else if (peak >= 0.98) {
+        status = '❌ CLIPPING';
+        issue = `CLIPPING_DETECTED (peak=${peak.toFixed(3)})`;
+        defects.push({ ...c, activeDurationMs, peak, issue });
+      } else if (peak < 0.1) {
+        status = '❌ TOO_QUIET';
+        issue = `SILENT_OR_CORRUPT (peak=${peak.toFixed(3)})`;
+        defects.push({ ...c, activeDurationMs, peak, issue });
+      } else if (activeDurationMs < 200) {
+        status = '❌ TOO_SHORT';
+        issue = 'ACTIVE_DURATION_UNDER_200MS';
+        defects.push({ ...c, activeDurationMs, peak, issue });
+      }
+
+      console.log(
+        c.key.padEnd(16) +
+        c.letter.padEnd(8) +
+        c.standardSound.padEnd(12) +
+        c.currentPrompt.padEnd(10) +
+        `${activeDurationMs}ms`.padEnd(12) +
+        peak.toFixed(2).padEnd(8) +
+        status
+      );
+    }
+  } finally {
+    // Cleanup temp dir
+    try {
+      fs.rmSync(TEMP_DIR, { recursive: true, force: true });
+    } catch {}
+  }
 
   console.log('='.repeat(85));
   console.log(`Audited: ${CONSONANTS.length} consonants. Identified ${defects.length} defect(s)/warning(s).`);
@@ -172,6 +185,11 @@ function runAudit() {
     console.log(` - ${d.key} (${d.letter}): ${d.issue} -> Standard sound must be "${d.standardSound}"`);
   }
   console.log('='.repeat(85));
+
+  if (defects.length > 0) {
+    console.error(`❌ Consonant acoustic audit failed with ${defects.length} defect(s).`);
+    process.exit(1);
+  }
 }
 
 runAudit();

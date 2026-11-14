@@ -1,0 +1,21 @@
+{
+  "name": "Học Đọc & Đánh Vần Tiếng Việt Lớp 1",
+  "short_name": "Đánh Vần 1",
+  "description": "Ứng dụng hỗ trợ bé học đọc & đánh vần Tiếng Việt Lớp 1 chuẩn SGK Kết Nối Tri Thức — hoạt động 100% ngoại tuyến với 12.086 âm tiết.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8F6F1",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "./app-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

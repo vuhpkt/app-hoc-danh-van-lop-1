@@ -1,0 +1,93 @@
+[
+  {
+    "key": "van__ya",
+    "filename": "van__ya.mp3",
+    "text": "ya",
+    "lookupSyllable": "ya",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__ie",
+    "filename": "van__ie.mp3",
+    "text": "iê",
+    "lookupSyllable": "iê",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__ye",
+    "filename": "van__ye.mp3",
+    "text": "yê",
+    "lookupSyllable": "yê",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__uo_hat",
+    "filename": "van__uo_hat.mp3",
+    "text": "uô",
+    "lookupSyllable": "uô",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__uo_horn",
+    "filename": "van__uo_horn.mp3",
+    "text": "ươ",
+    "lookupSyllable": "ươ",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__u_horn_m",
+    "filename": "van__u_horn_m.mp3",
+    "text": "ưm",
+    "lookupSyllable": "ưm",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__u_horn_n",
+    "filename": "van__u_horn_n.mp3",
+    "text": "ưn",
+    "lookupSyllable": "ưn",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__uen",
+    "filename": "van__uen.mp3",
+    "text": "uên",
+    "lookupSyllable": "uên",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__eng",
+    "filename": "van__eng.mp3",
+    "text": "eng",
+    "lookupSyllable": "eng",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__e_hat_ng",
+    "filename": "van__e_hat_ng.mp3",
+    "text": "êng",
+    "lookupSyllable": "êng",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__u_horn_p",
+    "filename": "van__u_horn_p.mp3",
+    "text": "ứp",
+    "lookupSyllable": "ứp",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__ec",
+    "filename": "van__ec.mp3",
+    "text": "éc",
+    "lookupSyllable": "éc",
+    "reason": "missing_in_vietsyllables_index"
+  },
+  {
+    "key": "van__e_hat_c",
+    "filename": "van__e_hat_c.mp3",
+    "text": "ếc",
+    "lookupSyllable": "ếc",
+    "reason": "missing_in_vietsyllables_index"
+  }
+]

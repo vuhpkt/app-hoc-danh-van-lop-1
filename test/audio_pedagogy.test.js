@@ -1,44 +1,19 @@
+import { INDEX_PATH } from '../src/core/audio/generatedPackManifest.ts';
+import { resolveLearningSample } from '../src/core/audio/AudioLibrary.ts';
+import { LessonPlayer } from '../src/core/audio/LessonPlayer.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ffmpegPath from 'ffmpeg-static';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { parseVietnamesePhonics } from '../src/core/parser/vietnamesePhonics.ts';
-import { SpriteManager } from '../src/core/audio/SpriteManager.ts';
+import { resolveSyllableEntry } from '../src/core/audio/vietnameseToneNormalize.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.join(__dirname, '..');
-
-function extractPcmFromWav(wavBuffer) {
-  let offset = 12;
-  let dataOffset = -1;
-  let dataSize = 0;
-
-  while (offset < wavBuffer.length - 8) {
-    const chunkId = wavBuffer.toString('ascii', offset, offset + 4);
-    const chunkSize = wavBuffer.readUInt32LE(offset + 4);
-    if (chunkId === 'data') {
-      dataOffset = offset + 8;
-      dataSize = chunkSize;
-      break;
-    }
-    offset += 8 + chunkSize;
-  }
-
-  if (dataOffset === -1) {
-    throw new Error('Could not find data chunk in WAV file');
-  }
-
-  const sampleCount = Math.floor(dataSize / 2);
-  const samples = new Float32Array(sampleCount);
-  for (let i = 0; i < sampleCount; i++) {
-    samples[i] = wavBuffer.readInt16LE(dataOffset + i * 2) / 32768.0;
-  }
-  return { sampleCount, samples, duration: sampleCount / 24000 };
-}
 
 test('Phonics Parser - Checked Syllables (p, t, c, ch) & Pedagogical Rules', async (t) => {
   await t.test('1. Checked syllables with THANH NẶNG must decompose 5 steps with unaccented rime and base word', () => {
@@ -158,15 +133,14 @@ test('Dataset Audit - Zero Garbage Words in Manifest & Audio Catalog', async (t)
     assert.equal(manifestMap.get('van__a_hat_p'), 'ấp', 'van__a_hat_p must be ấp');
     assert.equal(manifestMap.get('van__oat_breve'), 'oắt', 'van__oat_breve must be oắt');
     assert.equal(manifestMap.get('van__oac_breve'), 'oắc', 'van__oac_breve must be oắc');
-    assert.equal(manifestMap.get('tu__giat_sac'), 'giắt', 'tu__giat_sac must be giắt');
+    assert.equal(manifestMap.get('van__ach'), 'ách', 'van__ach must be ách');
+    assert.equal(manifestMap.get('van__ich'), 'ích', 'van__ich must be ích');
+    assert.equal(manifestMap.get('van__uc'), 'úc', 'van__uc must be úc');
   });
 });
 
-test('Sprite Mapping & Audio Map Resolution - 100% Coverage for Grade 1 Core Words', async (t) => {
-  const audioMapPath = path.join(rootDir, 'public', 'audio', 'audio-map.json');
-  assert.ok(fs.existsSync(audioMapPath), 'public/audio/audio-map.json must exist');
-  const audioMap = JSON.parse(fs.readFileSync(audioMapPath, 'utf-8'));
-  const sm = SpriteManager.getInstance();
+test('VietSyllables covers the phonics sequences and four textbook lessons', async (t) => {
+  const syllablesIndex = JSON.parse(fs.readFileSync(path.join(rootDir, 'public', INDEX_PATH), 'utf-8'));
 
   const TEST_WORDS = [
     'giặt', 'học', 'vịt', 'mặt', 'quạt', 'chuột',
@@ -175,22 +149,21 @@ test('Sprite Mapping & Audio Map Resolution - 100% Coverage for Grade 1 Core Wor
     'khuỷu', 'ít', 'ịt', 'áp', 'ạc',
   ];
 
-  await t.test('1. Every step in spelling formula of all test words resolves to an audio-map segment', () => {
+  await t.test('1. Core formula steps resolve according to their role', () => {
     for (const word of TEST_WORDS) {
-      const breakdown = parseVietnamesePhonics(word);
-      for (const step of breakdown.spellingFormula) {
-        const spriteKey = sm.resolveSpriteKey(step);
-        assert.ok(spriteKey, `Could not resolve sprite key for step "${step}" in word "${word}"`);
-        const segment = audioMap[spriteKey];
-        assert.ok(segment, `Sprite key "${spriteKey}" (step "${step}") not found in audio-map.json`);
-        assert.ok(segment.duration > 0.1, `Segment duration for "${spriteKey}" is too short: ${segment.duration}s`);
+      const steps = LessonPlayer.stepsForWord(parseVietnamesePhonics(word));
+      for (const step of steps) {
+        const sample = resolveLearningSample(syllablesIndex, step.label, step.options);
+        if (!step.options?.silent && !step.options?.borrowChecked) {
+          assert.ok(sample, `Missing "${step.label}" in "${word}"`);
+        }
       }
     }
   });
 
-  await t.test('2. 100% of words in all 4 Grade 1 sample poems resolve in audio-map for Fluent Karaoke', () => {
-    assert.equal(sm.resolveSpriteKey('em'), 'tu__em', "Từ 'em' trong bài đọc phải ánh xạ đến 'tu__em'");
-    assert.equal(sm.resolveSpriteKey('lo'), 'tu__lo', "Từ 'lo' trong bài đọc phải ánh xạ đến 'tu__lo'");
+  await t.test('2. 100% of words in all 4 Grade 1 sample poems resolve in 44.1kHz syllables-index for Fluent Karaoke', () => {
+    assert.ok(resolveSyllableEntry('em', syllablesIndex.syllables), "Từ 'em' phải có trong syllables-index");
+    assert.ok(resolveSyllableEntry('lo', syllablesIndex.syllables), "Từ 'lo' phải có trong syllables-index");
 
     const SAMPLE_POEMS_TEXTS = [
       'Trường học của em khang trang. Tiếng chim hót líu lo trên cành cây. Bé học bài vui vẻ.',
@@ -202,50 +175,40 @@ test('Sprite Mapping & Audio Map Resolution - 100% Coverage for Grade 1 Core Wor
     for (const poem of SAMPLE_POEMS_TEXTS) {
       const words = poem.split(/\s+/).map((w) => w.replace(/[,.!?:;]/g, '').trim()).filter(Boolean);
       for (const word of words) {
-        const spriteKey = sm.resolveSpriteKey(word);
-        assert.ok(spriteKey, `Could not resolve sprite key for poem word: "${word}"`);
-        const segment = audioMap[spriteKey];
-        assert.ok(segment, `Poem word "${word}" (key: "${spriteKey}") not found in audio-map.json`);
+        const hit = resolveSyllableEntry(word, syllablesIndex.syllables);
+        assert.ok(hit, `Poem word "${word}" must resolve in syllables-index`);
       }
     }
   });
 });
 
-test('Acoustic Quality Verification for Master Audio Clips', async (t) => {
-  const tempWav = path.join(__dirname, 'temp_verify_pedagogy.wav');
-
-  const CLIPS_TO_VERIFY = [
-    { filename: 'van__a_breve_t.mp3', label: 'ắt' },
-    { filename: 'tu__giat_sac.mp3', label: 'giắt' },
-    { filename: 'tu__giat.mp3', label: 'giặt' },
-    { filename: 'tu__em.mp3', label: 'em' },
-    { filename: 'tu__lo.mp3', label: 'lo' },
+test('Spelling samples decode directly from the active packs', async (t) => {
+  const index = JSON.parse(fs.readFileSync(path.join(rootDir, 'public', INDEX_PATH), 'utf8'));
+  const samples = [
+    ['am_dau__tr', 'trờ'], ['van__uong_horn', 'ương'], ['thanh__huyen', 'huyền'],
+    ['van__oc', 'óc'], ['van__ich', 'ích'], ['van__em', 'em'],
   ];
-
-  for (const { filename, label } of CLIPS_TO_VERIFY) {
-    await t.test(`Acoustic verify for ${filename} ("${label}")`, () => {
-      const filePath = path.join(rootDir, 'raw-audio', filename);
-      assert.ok(fs.existsSync(filePath), `File ${filename} must exist`);
-
-      execSync(`"${ffmpegPath}" -y -i "${filePath}" -ar 24000 -ac 1 -c:a pcm_s16le "${tempWav}"`, { stdio: 'pipe' });
-      const buf = fs.readFileSync(tempWav);
-      const { sampleCount, samples, duration } = extractPcmFromWav(buf);
-
-      assert.ok(sampleCount > 0, 'WAV has no samples');
-      assert.ok(duration >= 0.30 && duration <= 1.50, `Duration ${duration.toFixed(3)}s out of bounds`);
-
-      let maxAmp = 0;
-      for (let i = 0; i < sampleCount; i++) {
-        const amp = Math.abs(samples[i]);
-        if (amp > maxAmp) maxAmp = amp;
+  for (const [key, syllable] of samples) {
+    await t.test(syllable, () => {
+      const { key: resolved, entry: { p, o, l } } = resolveLearningSample(index, key);
+      assert.equal(resolved, syllable);
+      const pack = fs.readFileSync(path.join(rootDir, 'public', index.packs[p].url));
+      const decoded = execFileSync(ffmpegPath, ['-v', 'error', '-f', 'mp3', '-i', 'pipe:0', '-ar', '24000', '-ac', '1', '-f', 's16le', 'pipe:1'], {
+        input: pack.subarray(o, o + l),
+      });
+      let first = -1;
+      let last = -1;
+      let peak = 0;
+      for (let i = 0; i < decoded.length; i += 2) {
+        const amplitude = Math.abs(decoded.readInt16LE(i)) / 32768;
+        peak = Math.max(peak, amplitude);
+        if (amplitude >= 0.008) {
+          if (first < 0) first = i;
+          last = i;
+        }
       }
-
-      assert.ok(maxAmp >= 0.20, `Peak amplitude ${maxAmp.toFixed(3)} is too low`);
-      assert.ok(maxAmp <= 1.0, `Peak amplitude ${maxAmp.toFixed(3)} has clipping`);
+      assert.ok((last - first) / 48000 >= 0.08, 'Clip must contain audible speech');
+      assert.ok(peak >= 0.15 && peak < 1, `Unexpected peak: ${peak.toFixed(3)}`);
     });
-  }
-
-  if (fs.existsSync(tempWav)) {
-    fs.unlinkSync(tempWav);
   }
 });

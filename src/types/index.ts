@@ -32,32 +32,7 @@ export interface Token {
   isActive?: boolean;
 }
 
-export interface AudioSpriteInfo {
-  id: string;
-  label: string;
-  start: number;       // Thời điểm bắt đầu (giây)
-  duration: number;    // Độ dài (giây)
-  category: 'initial' | 'rime' | 'tone' | 'word';
-}
-
-export type AudioSpriteMap = Record<string, AudioSpriteInfo>;
-
-export interface KaraokeToken {
-  id: string;
-  word: string;
-  start: number;       // Thời gian bắt đầu (giây)
-  end: number;         // Thời gian kết thúc (giây)
-  breakdown?: PhonicsBreakdown;
-}
-
 export type ReadingMode = 'spelling' | 'fluent' | 'interactive';
-
-export interface OCRResult {
-  imageUrl?: string;
-  rawText: string;
-  confidence?: number;
-  lines: string[];
-}
 
 export interface Lesson {
   id: string;
@@ -68,26 +43,6 @@ export interface Lesson {
   createdAt?: number;
 }
 
-export interface OCRProgress {
-  status: string;
-  progress: number; // 0 đến 1
-}
-
-export interface OCRScanResult {
-  imageUrl?: string;
-  rawText: string;
-  sanitizedText: string;
-  confidence: number;
-  lines: string[];
-}
-
-export interface PreprocessOptions {
-  contrast?: number;      // e.g. 1.5
-  threshold?: number;     // 0 đến 255
-  grayscale?: boolean;
-  invert?: boolean;
-}
-
 export interface KidReaderState {
   isPlaying: boolean;
   activeWordIndex: number;
@@ -96,25 +51,3 @@ export interface KidReaderState {
   mode: ReadingMode;
   speed: number;
 }
-
-/**
- * Service Layer Contracts (Sẵn sàng mở rộng Backend Server)
- */
-export interface IAudioStorage {
-  hasClip(key: string): Promise<boolean>;
-  getClip(key: string): Promise<ArrayBuffer | null>;
-  saveClip(key: string, data: ArrayBuffer, mimeType: string): Promise<void>;
-  deleteClip(key: string): Promise<void>;
-  clear(): Promise<void>;
-  getAllKeys(): Promise<string[]>;
-}
-
-export interface ITtsService {
-  fetchAudioBuffer(text: string): Promise<ArrayBuffer>;
-  getSpeed(): string;
-  setSpeed(speed: string): void;
-  getApiKey(): string;
-  setApiKey(key: string): void;
-}
-
-

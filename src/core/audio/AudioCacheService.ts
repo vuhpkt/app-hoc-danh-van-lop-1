@@ -1,33 +1,112 @@
-/**
- * src/core/audio/AudioCacheService.ts
- * 
- * Quản lý kho lưu trữ âm thanh ngoại tuyến (Offline Storage) sử dụng IndexedDB
- * Giúp lưu trữ vĩnh viễn mọi từ vựng mới do phụ huynh nạp qua OCR/Dán bài.
- * Hỗ trợ tự động fallback in-memory Map trong môi trường test/Node.js.
- */
+// IndexedDB v2 is shared with the prior build. The former clip store is left intact for rollback.
+export const DB_NAME = 'VietnamesePhonicsAudioCache';
+export const DB_VERSION = 2;
+export const STORE_NAME = 'audio_clips';
+export const PACK_STORE_NAME = 'audio_packs';
 
-import type { IAudioStorage } from '../../types/index.ts';
+const PACK_KEY_SEPARATOR = '::';
 
-const DB_NAME = 'VietnamesePhonicsAudioCache';
-const DB_VERSION = 1;
-const STORE_NAME = 'audio_clips';
+export type AudioCacheErrorCode =
+  | 'INDEXEDDB_UNAVAILABLE'
+  | 'BLOCKED'
+  | 'QUOTA_EXCEEDED'
+  | 'TRANSACTION_ABORTED'
+  | 'TRANSACTION_ERROR'
+  | 'OPEN_FAILED'
+  | 'INVALID_ARGUMENT';
 
-export interface CachedAudioRecord {
-  wordKey: string;      // Từ chuẩn hóa (ví dụ: "chú", "cánh_đồng")
-  audioData: ArrayBuffer;
-  mimeType: string;
+export class AudioCacheError extends Error {
+  public readonly code: AudioCacheErrorCode;
+  public readonly cause?: unknown;
+
+  constructor(code: AudioCacheErrorCode, message: string, cause?: unknown) {
+    super(message);
+    this.name = 'AudioCacheError';
+    this.code = code;
+    this.cause = cause;
+  }
+}
+
+export interface CachedAudioPackRecord {
+  packKey: string; // `${version}::${packId}`
+  version: string;
+  packId: string;
+  data: ArrayBuffer;
+  sha256: string;
+  byteLength: number;
   createdAt: number;
 }
 
-export class AudioCacheService implements IAudioStorage {
+export interface SaveAudioPackInput {
+  version: string;
+  packId: string;
+  data: ArrayBuffer;
+  sha256: string;
+  byteLength?: number;
+}
+
+function isQuotaExceededDomError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { name?: unknown; code?: unknown };
+  return (
+    record.name === 'QuotaExceededError' ||
+    record.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    record.code === 22 ||
+    record.code === 1014
+  );
+}
+
+function classifyTransactionError(
+  err: unknown,
+  fallbackCode: AudioCacheErrorCode,
+  fallbackMessage: string,
+): AudioCacheError {
+  if (err instanceof AudioCacheError) return err;
+  if (isQuotaExceededDomError(err)) {
+    return new AudioCacheError(
+      'QUOTA_EXCEEDED',
+      'Thiết bị không đủ dung lượng lưu trữ offline (QuotaExceededError). Hãy giải phóng thêm bộ nhớ rồi thử lại.',
+      err,
+    );
+  }
+  const msg = err instanceof Error ? err.message : fallbackMessage;
+  return new AudioCacheError(fallbackCode, msg, err);
+}
+
+function makePackKey(version: string, packId: string): string {
+  if (!version || version.includes(PACK_KEY_SEPARATOR)) {
+    throw new AudioCacheError('INVALID_ARGUMENT', `Invalid pack version: "${version}"`);
+  }
+  if (!packId || packId.includes(PACK_KEY_SEPARATOR)) {
+    throw new AudioCacheError('INVALID_ARGUMENT', `Invalid packId: "${packId}"`);
+  }
+  return `${version}${PACK_KEY_SEPARATOR}${packId}`;
+}
+
+function parsePackKey(key: unknown): { version: string; packId: string } | null {
+  if (typeof key !== 'string') return null;
+  const idx = key.indexOf(PACK_KEY_SEPARATOR);
+  if (idx <= 0 || idx === key.length - PACK_KEY_SEPARATOR.length) return null;
+  const version = key.slice(0, idx);
+  const packId = key.slice(idx + PACK_KEY_SEPARATOR.length);
+  if (!version || !packId || packId.includes(PACK_KEY_SEPARATOR)) return null;
+  return { version, packId };
+}
+
+export class AudioCacheService {
+
   private static instance: AudioCacheService;
   private db: IDBDatabase | null = null;
-  private memoryFallback: Map<string, CachedAudioRecord> = new Map();
-  private isIndexedDBAvailable: boolean;
-
-  private constructor() {
-    this.isIndexedDBAvailable = typeof indexedDB !== 'undefined';
-  }
+  private openPromise: Promise<IDBDatabase> | null = null;
+  private openEpoch = 0;
+  private pendingOpen: {
+    epoch: number;
+    blocked: boolean;
+    abandoned: boolean;
+    settled: boolean;
+    abortWaiter?: (err: AudioCacheError) => void;
+  } | null = null;
+  private constructor() {}
 
   public static getInstance(): AudioCacheService {
     if (!AudioCacheService.instance) {
@@ -36,231 +115,320 @@ export class AudioCacheService implements IAudioStorage {
     return AudioCacheService.instance;
   }
 
-  private static readonly CACHE_PREFIX = 'v_synced_v4_';
+  /**
+   * Đóng kết nối IndexedDB hiện tại và reset trạng thái chờ (an toàn cho versionchange/testing).
+   */
+  public close(): void {
+    this.openEpoch += 1;
+    const pending = this.pendingOpen;
+    this.pendingOpen = null;
+    if (pending) {
+      pending.abandoned = true;
+      pending.abortWaiter?.(
+        new AudioCacheError('TRANSACTION_ABORTED', 'Kết nối IndexedDB đã bị đóng trước khi hoàn tất.'),
+      );
+    }
 
-  private normalizeKey(word: string): string {
-    const clean = word.toLowerCase().replace(/[,.!?:;]/g, '').trim();
-    return `${AudioCacheService.CACHE_PREFIX}${clean}`;
+    const activeDb = this.db;
+    this.db = null;
+    this.openPromise = null;
+    if (activeDb) {
+      try {
+        activeDb.close();
+      } catch {
+        // Ignore close errors
+      }
+    }
   }
 
-  /**
-   * Khởi tạo kết nối IndexedDB
-   */
-  public async init(): Promise<void> {
-    if (!this.isIndexedDBAvailable) return;
-    if (this.db) return;
+  private openDatabase(): Promise<IDBDatabase> {
+    if (this.db) return Promise.resolve(this.db);
+    if (this.openPromise) return this.openPromise;
 
-    return new Promise((resolve) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
+    if (this.pendingOpen && !this.pendingOpen.settled && this.pendingOpen.blocked) {
+      return Promise.reject(
+        new AudioCacheError(
+          'BLOCKED',
+          'Cơ sở dữ liệu âm thanh đang bị khóa bởi tab khác. Vui lòng đóng các tab khác của ứng dụng rồi thử lại.',
+        ),
+      );
+    }
+
+    if (typeof indexedDB === 'undefined') {
+      return Promise.reject(
+        new AudioCacheError('INDEXEDDB_UNAVAILABLE', 'IndexedDB không khả dụng trong môi trường này.'),
+      );
+    }
+
+    const epoch = this.openEpoch;
+    const state: NonNullable<AudioCacheService['pendingOpen']> = {
+      epoch,
+      blocked: false,
+      abandoned: false,
+      settled: false,
+    };
+    this.pendingOpen = state;
+
+    const promise = new Promise<IDBDatabase>((resolve, reject) => {
+      let callerSettled = false;
+      const rejectCaller = (err: AudioCacheError) => {
+        if (callerSettled) return;
+        callerSettled = true;
+        reject(err);
+      };
+      state.abortWaiter = rejectCaller;
+
+      let request: IDBOpenDBRequest;
+      try {
+        request = indexedDB.open(DB_NAME, DB_VERSION);
+      } catch (err) {
+        state.settled = true;
+        if (this.pendingOpen === state) this.pendingOpen = null;
+        rejectCaller(new AudioCacheError('OPEN_FAILED', 'Không thể mở kết nối IndexedDB.', err));
+        return;
+      }
 
       request.onupgradeneeded = (event) => {
-        const db = (event.target as IDBOpenDBRequest).result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME, { keyPath: 'wordKey' });
+        const upgradeDb = (event.target as IDBOpenDBRequest).result;
+        if (!upgradeDb.objectStoreNames.contains(STORE_NAME)) {
+          upgradeDb.createObjectStore(STORE_NAME, { keyPath: 'wordKey' });
+        }
+        if (!upgradeDb.objectStoreNames.contains(PACK_STORE_NAME)) {
+          upgradeDb.createObjectStore(PACK_STORE_NAME, { keyPath: 'packKey' });
         }
       };
 
+      request.onblocked = () => {
+        state.blocked = true;
+        state.abandoned = true;
+        rejectCaller(
+          new AudioCacheError(
+            'BLOCKED',
+            'Cơ sở dữ liệu âm thanh đang bị khóa bởi tab khác. Vui lòng đóng các tab khác của ứng dụng rồi thử lại.',
+          ),
+        );
+      };
+
+      request.onerror = () => {
+        state.settled = true;
+        if (this.pendingOpen === state) this.pendingOpen = null;
+        rejectCaller(
+          classifyTransactionError(
+            request.error,
+            'OPEN_FAILED',
+            'Không thể mở IndexedDB cho kho âm thanh offline.',
+          ),
+        );
+      };
+
       request.onsuccess = (event) => {
-        this.db = (event.target as IDBOpenDBRequest).result;
-        resolve();
-      };
+        state.settled = true;
+        if (this.pendingOpen === state) this.pendingOpen = null;
 
-      request.onerror = (event) => {
-        console.warn('Không thể mở IndexedDB, chuyển sang in-memory cache:', event);
-        this.isIndexedDBAvailable = false;
-        resolve();
-      };
-    });
-  }
+        const openedDb = (event.target as IDBOpenDBRequest).result;
 
-  /**
-   * Kiểm tra xem một từ đã có trong kho ngoại tuyến chưa
-   */
-  public async hasClip(word: string): Promise<boolean> {
-    const key = this.normalizeKey(word);
-    if (!key) return false;
+        if (state.abandoned || state.epoch !== this.openEpoch) {
+          // Request was rejected (e.g. via onblocked) or invalidated by close(): close late connection.
+          try {
+            openedDb.close();
+          } catch {
+            // Ignore
+          }
+          rejectCaller(
+            new AudioCacheError('TRANSACTION_ABORTED', 'Kết nối IndexedDB đã bị đóng trước khi hoàn tất.'),
+          );
+          return;
+        }
 
-    if (!this.isIndexedDBAvailable) {
-      return this.memoryFallback.has(key);
-    }
-
-    await this.init();
-    if (!this.db) return this.memoryFallback.has(key);
-
-    return new Promise((resolve) => {
-      try {
-        const tx = this.db!.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.get(key);
-
-        req.onsuccess = () => resolve(!!req.result);
-        req.onerror = () => resolve(false);
-      } catch {
-        resolve(this.memoryFallback.has(key));
-      }
-    });
-  }
-
-  /**
-   * Lấy dữ liệu ArrayBuffer của âm thanh từ bộ nhớ ngoại tuyến
-   */
-  public async getClip(word: string): Promise<ArrayBuffer | null> {
-    const key = this.normalizeKey(word);
-    if (!key) return null;
-
-    if (!this.isIndexedDBAvailable) {
-      return this.memoryFallback.get(key)?.audioData || null;
-    }
-
-    await this.init();
-    if (!this.db) return this.memoryFallback.get(key)?.audioData || null;
-
-    return new Promise((resolve) => {
-      try {
-        const tx = this.db!.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.get(key);
-
-        req.onsuccess = () => {
-          const record = req.result as CachedAudioRecord | undefined;
-          resolve(record ? record.audioData : null);
+        openedDb.onversionchange = () => {
+          if (this.db === openedDb) {
+            this.db = null;
+            this.openPromise = null;
+          }
+          try {
+            openedDb.close();
+          } catch {
+            // Ignore
+          }
         };
-        req.onerror = () => resolve(null);
-      } catch {
-        resolve(this.memoryFallback.get(key)?.audioData || null);
+
+        openedDb.onclose = () => {
+          if (this.db === openedDb) {
+            this.db = null;
+            this.openPromise = null;
+          }
+        };
+
+        this.db = openedDb;
+        callerSettled = true;
+        resolve(openedDb);
+      };
+    }).finally(() => {
+      if (this.openPromise === promise) {
+        this.openPromise = null;
+      }
+    });
+
+    this.openPromise = promise;
+    return promise;
+  }
+
+  public async init(): Promise<void> {
+    await this.openDatabase();
+  }
+
+  private requirePersistentDb(): Promise<IDBDatabase> {
+    return this.openDatabase();
+  }
+
+  private runDbTransaction<T>(
+    db: IDBDatabase,
+    storeName: string,
+    mode: IDBTransactionMode,
+    contextLabel: string,
+    setup: (
+      store: IDBObjectStore,
+      setResult: (value: T) => void,
+      trackError: (req: IDBRequest) => void,
+    ) => void,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      let hasResult = false;
+      let resultValue: T;
+      let lastRequestError: unknown = null;
+      let tx: IDBTransaction;
+
+      const finishError = (code: AudioCacheErrorCode, message: string) => {
+        if (settled) return;
+        settled = true;
+        reject(classifyTransactionError(lastRequestError ?? tx?.error, code, message));
+      };
+
+      const trackError = (req: IDBRequest) => {
+        req.onerror = () => {
+          lastRequestError = req.error;
+        };
+      };
+
+      const setResult = (value: T) => {
+        hasResult = true;
+        resultValue = value;
+      };
+
+      try {
+        tx = db.transaction(storeName, mode);
+      } catch (err) {
+        reject(classifyTransactionError(err, 'TRANSACTION_ERROR', `Không thể mở transaction ${contextLabel}.`));
+        return;
+      }
+
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve(hasResult ? resultValue : (undefined as T));
+      };
+      tx.onerror = () => finishError('TRANSACTION_ERROR', `Lỗi transaction ${contextLabel}.`);
+      tx.onabort = () => finishError('TRANSACTION_ABORTED', `Giao dịch ${contextLabel} bị hủy.`);
+
+      try {
+        setup(tx.objectStore(storeName), setResult, trackError);
+      } catch (err) {
+        if (!settled) {
+          settled = true;
+          reject(classifyTransactionError(err, 'TRANSACTION_ERROR', `Lỗi thực thi ${contextLabel}.`));
+        }
       }
     });
   }
 
   /**
-   * Lưu một file âm thanh của từ vào IndexedDB vĩnh viễn
+   * Lưu một gói âm tiết offline vào `audio_packs`.
+   * Bắt buộc chờ `tx.oncomplete`, tuyệt đối không fallback sang RAM, phân loại rõ `QuotaExceededError`.
    */
-  public async saveClip(word: string, audioData: ArrayBuffer, mimeType = 'audio/mpeg'): Promise<void> {
-    const key = this.normalizeKey(word);
-    if (!key) return;
+  public async savePack(input: SaveAudioPackInput): Promise<void> {
+    const packKey = makePackKey(input.version, input.packId);
+    const db = await this.requirePersistentDb();
 
-    const record: CachedAudioRecord = {
-      wordKey: key,
-      audioData,
-      mimeType,
+    const record: CachedAudioPackRecord = {
+      packKey,
+      version: input.version,
+      packId: input.packId,
+      data: input.data,
+      sha256: input.sha256,
+      byteLength: input.byteLength ?? input.data.byteLength,
       createdAt: Date.now(),
     };
 
-    if (!this.isIndexedDBAvailable) {
-      this.memoryFallback.set(key, record);
-      return;
-    }
-
-    await this.init();
-    if (!this.db) {
-      this.memoryFallback.set(key, record);
-      return;
-    }
-
-    return new Promise((resolve, reject) => {
-      try {
-        const tx = this.db!.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.put(record);
-
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      } catch (err) {
-        this.memoryFallback.set(key, record);
-        resolve();
-      }
+    await this.runDbTransaction<void>(db, PACK_STORE_NAME, 'readwrite', 'lưu audio pack', (store, _setResult, trackError) => {
+      trackError(store.put(record));
     });
   }
 
   /**
-   * Lấy danh sách tất cả các từ đã được lưu trong cache ngoại tuyến
+   * Đọc metadata + payload của một gói âm tiết từ `audio_packs`.
    */
-  public async getAllCachedWords(): Promise<string[]> {
-    const stripPrefix = (k: string) => {
-      if (k.startsWith(AudioCacheService.CACHE_PREFIX)) {
-        return k.slice(AudioCacheService.CACHE_PREFIX.length);
-      }
-      if (k.startsWith('v_synced_')) {
-        return k.slice('v_synced_'.length);
-      }
-      if (k.startsWith('v08_')) {
-        return k.slice(4);
-      }
-      return k;
-    };
+  public async getPackRecord(version: string, packId: string): Promise<CachedAudioPackRecord | null> {
+    const packKey = makePackKey(version, packId);
+    const db = await this.requirePersistentDb();
 
-    if (!this.isIndexedDBAvailable) {
-      return Array.from(this.memoryFallback.keys()).map(stripPrefix);
-    }
-
-    await this.init();
-    if (!this.db) return Array.from(this.memoryFallback.keys()).map(stripPrefix);
-
-    return new Promise((resolve) => {
-      try {
-        const tx = this.db!.transaction(STORE_NAME, 'readonly');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.getAllKeys();
-
+    return this.runDbTransaction<CachedAudioPackRecord | null>(
+      db,
+      PACK_STORE_NAME,
+      'readonly',
+      'đọc audio pack',
+      (store, setResult, trackError) => {
+        setResult(null);
+        const req = store.get(packKey);
+        trackError(req);
         req.onsuccess = () => {
-          const keys = ((req.result as string[]) || []).map(stripPrefix);
-          resolve(keys);
+          setResult((req.result as CachedAudioPackRecord | undefined) ?? null);
         };
-        req.onerror = () => resolve([]);
-      } catch {
-        resolve(Array.from(this.memoryFallback.keys()).map(stripPrefix));
-      }
-    });
+      },
+    );
   }
 
   /**
-   * Xóa một clip khỏi cache
+   * Đọc dữ liệu nhị phân `ArrayBuffer` của một gói âm tiết từ `audio_packs`.
    */
-  public async deleteClip(word: string): Promise<void> {
-    const key = this.normalizeKey(word);
-    this.memoryFallback.delete(key);
-    if (!this.isIndexedDBAvailable || !this.db) return;
-
-    return new Promise((resolve) => {
-      try {
-        const tx = this.db!.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.delete(key);
-        req.onsuccess = () => resolve();
-        req.onerror = () => resolve();
-      } catch {
-        resolve();
-      }
-    });
+  public async getPack(version: string, packId: string): Promise<ArrayBuffer | null> {
+    const record = await this.getPackRecord(version, packId);
+    return record ? record.data : null;
   }
 
   /**
-   * Lấy danh sách tất cả các key (IAudioStorage contract)
+   * Liệt kê danh sách `packId` đã lưu cho `version` (không đọc ArrayBuffer vào RAM).
    */
-  public async getAllKeys(): Promise<string[]> {
-    return this.getAllCachedWords();
+  public async getInstalledPackIds(version: string): Promise<string[]> {
+    if (!version) {
+      throw new AudioCacheError('INVALID_ARGUMENT', 'Version không được rỗng.');
+    }
+    const db = await this.requirePersistentDb();
+
+    return this.runDbTransaction<string[]>(
+      db,
+      PACK_STORE_NAME,
+      'readonly',
+      'liệt kê audio packs',
+      (store, setResult, trackError) => {
+        setResult([]);
+        const req = store.getAllKeys();
+        trackError(req);
+        req.onsuccess = () => {
+          const ids: string[] = [];
+          const keys = (req.result as unknown[]) || [];
+          for (const key of keys) {
+            const parsed = parsePackKey(key);
+            if (parsed && parsed.version === version) {
+              ids.push(parsed.packId);
+            }
+          }
+          setResult(ids);
+        };
+      },
+    );
   }
 
-  /**
-   * Xóa toàn bộ kho âm thanh ngoại tuyến (khi người dùng muốn giải phóng bộ nhớ)
-   */
-  public async clear(): Promise<void> {
-    this.memoryFallback.clear();
-    if (!this.isIndexedDBAvailable || !this.db) return;
-
-    return new Promise((resolve, reject) => {
-      try {
-        const tx = this.db!.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = store.clear();
-
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      } catch {
-        resolve();
-      }
-    });
-  }
 }
 
 export const audioCacheService = AudioCacheService.getInstance();

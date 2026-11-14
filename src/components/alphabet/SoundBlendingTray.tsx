@@ -6,7 +6,8 @@ import {
   RIME_CATEGORIES,
   blendSoundWithPhonics
 } from '../../core/data/vietnameseAlphabet.ts';
-import { spriteManager } from '../../core/audio/SpriteManager.ts';
+import { LessonPlayer } from '../../core/audio/LessonPlayer.ts';
+import { PENDING_COMPONENT_KEYS } from '../../core/audio/pendingKeys.ts';
 
 interface SoundBlendingTrayProps {
   onSpeed?: number;
@@ -45,38 +46,31 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
   // Dọn dẹp âm thanh khi component unmount
   React.useEffect(() => {
     return () => {
-      spriteManager.stop();
+      LessonPlayer.stop();
     };
   }, []);
 
   const blendResult = blendSoundWithPhonics(selectedConsonant, selectedRime);
+  const isRimePending = PENDING_COMPONENT_KEYS.has(blendResult.rimeKey);
 
-  const handlePlayBlend = async () => {
-    if (isPlaying) return;
+  const handlePlayBlend = () => {
+    if (isPlaying || isRimePending) return;
     setIsPlaying(true);
     setActiveStepIndex(0);
 
-    try {
-      await spriteManager.playPhonicsSequence(
-        blendResult.audioSteps,
-        onSpeed,
-        (stepIdx) => {
-          setActiveStepIndex(stepIdx);
-        },
-        () => {
-          setIsPlaying(false);
-          setActiveStepIndex(-1);
-        }
-      );
-    } catch (err) {
-      console.warn('Lỗi phát âm khay ghép:', err);
-      setIsPlaying(false);
-      setActiveStepIndex(-1);
-    }
+    LessonPlayer.playBlend(
+      blendResult.audioSteps,
+      onSpeed,
+      setActiveStepIndex,
+      () => {
+        setIsPlaying(false);
+        setActiveStepIndex(-1);
+      },
+    );
   };
 
   const handleReset = () => {
-    spriteManager.stop();
+    LessonPlayer.stop();
     setIsPlaying(false);
     setActiveStepIndex(-1);
     setSelectedConsonant('b');
@@ -211,12 +205,23 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
               isPlaying ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
             }`}
           >
-            {ALL_RIMES.map((r) => (
-              <option key={r.rime} value={r.rime}>
-                {r.rime} ({r.spellingFormula})
-              </option>
-            ))}
+            {ALL_RIMES.map((r) => {
+              const pending = PENDING_COMPONENT_KEYS.has(r.sampleKey);
+              return (
+                <option key={r.rime} value={r.rime}>
+                  {r.rime} ({r.spellingFormula}){pending ? ' — Chờ bổ sung âm thanh' : ''}
+                </option>
+              );
+            })}
           </select>
+          {isRimePending && (
+            <span
+              className="mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300"
+              title="Chờ bổ sung âm thanh"
+            >
+              Chờ bổ sung âm thanh
+            </span>
+          )}
         </div>
 
         <ArrowRight className="w-6 h-6 text-stone-400 hidden md:inline" />
@@ -242,9 +247,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
             </span>
           </div>
 
-          <span className="mt-2 text-xs font-semibold text-stone-500">
-            {blendResult.blendedWordKey ? '✓ Có audio trọn vẹn' : '• Đánh vần ghép âm'}
-          </span>
+          {isRimePending && <span className="mt-2 text-xs font-semibold text-stone-500">Chờ bổ sung âm thanh</span>}
         </div>
       </div>
 
@@ -253,19 +256,26 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
         <button
           type="button"
           onClick={handlePlayBlend}
-          disabled={isPlaying}
+          disabled={isPlaying || isRimePending}
+          title={isRimePending ? 'Chờ bổ sung âm thanh' : undefined}
           className={`
             flex items-center gap-2.5 px-6 py-3 rounded-2xl text-base font-extrabold text-white
-            shadow-[0_5px_0_#b45309] active:translate-y-1 active:shadow-none transition-all duration-150 cursor-pointer
+            transition-all duration-150
             ${
-              isPlaying
-                ? 'bg-amber-400 cursor-not-allowed opacity-90'
-                : 'bg-amber-500 hover:bg-amber-600'
+              isRimePending
+                ? 'bg-stone-300 text-stone-600 cursor-not-allowed shadow-none'
+                : isPlaying
+                ? 'bg-amber-400 cursor-not-allowed opacity-90 shadow-[0_5px_0_#b45309]'
+                : 'bg-amber-500 hover:bg-amber-600 cursor-pointer shadow-[0_5px_0_#b45309] active:translate-y-1 active:shadow-none'
             }
           `}
         >
           <Volume2 className={`w-5 h-5 ${isPlaying ? 'animate-bounce' : ''}`} />
-          {isPlaying ? 'Đang đọc bóc tách...' : `Đánh vần "${blendResult.blendedWord}"`}
+          {isRimePending
+            ? 'Chờ bổ sung âm thanh'
+            : isPlaying
+            ? 'Đang đọc bóc tách...'
+            : `Đánh vần "${blendResult.blendedWord}"`}
         </button>
       </div>
     </div>

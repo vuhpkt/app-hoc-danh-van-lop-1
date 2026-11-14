@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node scripts/ensure-audio-packs.js && npm run build",
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ],

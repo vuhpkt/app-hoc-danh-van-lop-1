@@ -3,58 +3,78 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PENDING_COMPONENT_KEYS } from '../src/core/audio/pendingKeys.ts';
+import { INDEX_PATH } from '../src/core/audio/generatedPackManifest.ts';
+import { resolveLearningSample } from '../src/core/audio/AudioLibrary.ts';
+import { resolveSyllableEntry } from '../src/core/audio/vietnameseToneNormalize.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.join(__dirname, '..');
 
-test('Audio Dataset Coverage & Integrity', async (t) => {
-  const spriteFilePath = path.join(rootDir, 'src', 'core', 'audio', 'SpriteManager.ts');
-  const zaloScriptPath = path.join(rootDir, 'scripts', 'generate-zalo-tts.js');
+test('Audio Dataset Coverage & Integrity (VietSyllables)', async (t) => {
+  const libraryPath = path.join(rootDir, 'src', 'core', 'audio', 'AudioLibrary.ts');
+  const manifestPath = path.join(rootDir, 'raw-audio', 'manifest.json');
+  const pendingPath = path.join(rootDir, 'raw-audio', 'pending-rimes.json');
+  const indexPath = path.join(rootDir, 'public', INDEX_PATH);
 
-  const spriteContent = fs.readFileSync(spriteFilePath, 'utf-8');
-  const zaloContent = fs.readFileSync(zaloScriptPath, 'utf-8');
+  const librarySource = fs.readFileSync(libraryPath, 'utf-8');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+  const pendingRimes = JSON.parse(fs.readFileSync(pendingPath, 'utf-8'));
+  const syllablesIndex = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
 
-  // Lấy danh sách các target sprite keys từ SpriteManager.ts
-  const spriteKeyMatches = [...spriteContent.matchAll(/:\s*'([a-z0-9_]+)'/g)].map(m => m[1]);
-  const targetSpriteKeys = Array.from(
-    new Set(spriteKeyMatches.filter(k => 
-      k.startsWith('am_dau__') || k.startsWith('van__') || k.startsWith('thanh__') || k.startsWith('tu__')
-    ))
+  const manifestKeys = manifest.map((item) => item.key);
+  const pendingFileKeys = pendingRimes.map((item) => item.key);
+
+  // Lấy danh sách các khóa mẫu cho thành phần đánh vần từ AudioLibrary.ts
+  const sampleKeyMatches = [...librarySource.matchAll(/:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+  const componentKeys = Array.from(
+    new Set(
+      sampleKeyMatches.filter(
+        (k) => k.startsWith('am_dau__') || k.startsWith('van__') || k.startsWith('thanh__')
+      )
+    )
   );
 
-  // Lấy danh sách các keys được định nghĩa trong generate-zalo-tts.js
-  const zaloKeyMatches = [...zaloContent.matchAll(/key:\s*'([a-z0-9_]+)'/g)].map(m => m[1]);
+  await t.test('raw-audio/manifest.json và pending-rimes.json đồng bộ 100%, không trùng lặp và không có tu__*', () => {
+    assert.equal(manifest.length, 177, `Kỳ vọng 177 thành phần đánh vần trong manifest.json, thực tế có ${manifest.length}`);
+    assert.equal(pendingRimes.length, 13, `Kỳ vọng 13 vần pending trong pending-rimes.json, thực tế có ${pendingRimes.length}`);
 
-  await t.test('generate-zalo-tts.js phải chứa đủ 282 mục âm thanh chuẩn', () => {
-    assert.equal(
-      zaloKeyMatches.length,
-      282,
-      `Kỳ vọng có đúng 282 keys trong generate-zalo-tts.js, nhưng hiện tại có ${zaloKeyMatches.length}`
-    );
-  });
-
-  await t.test('Không được có key bị trùng lặp trong AUDIO_DATASET của generate-zalo-tts.js', () => {
-    const keySet = new Set();
+    const seen = new Set();
     const duplicates = [];
-    for (const k of zaloKeyMatches) {
-      if (keySet.has(k)) duplicates.push(k);
-      keySet.add(k);
+    for (const k of manifestKeys) {
+      assert.ok(!k.startsWith('tu__'), `Cách 1: manifest.json không được chứa tu__* (${k})`);
+      if (seen.has(k)) duplicates.push(k);
+      seen.add(k);
     }
-    assert.deepEqual(duplicates, [], `Phát hiện keys bị trùng: ${duplicates.join(', ')}`);
+    assert.deepEqual(duplicates, [], `Phát hiện keys bị trùng trong manifest.json: ${duplicates.join(', ')}`);
+
+    // PENDING_COMPONENT_KEYS phải khớp 1-1 với pending-rimes.json và tách biệt hoàn toàn với danh sách mẫu có sẵn
+    assert.equal(PENDING_COMPONENT_KEYS.size, pendingFileKeys.length);
+    for (const pk of pendingFileKeys) {
+      assert.ok(PENDING_COMPONENT_KEYS.has(pk), `PENDING_COMPONENT_KEYS phải chứa ${pk}`);
+      assert.ok(!seen.has(pk), `Key pending ${pk} không được trùng với manifest.json`);
+      assert.equal(resolveLearningSample(syllablesIndex, pk), null, `Key pending ${pk} không được nằm trong kho âm thanh`);
+    }
   });
 
-  await t.test('Toàn bộ target keys trong SpriteManager.ts (bao gồm tu__hoi) phải có trong generate-zalo-tts.js', () => {
-    const missingKeys = targetSpriteKeys.filter(k => !zaloKeyMatches.includes(k));
-    assert.deepEqual(
-      missingKeys,
-      [],
-      `Các keys có trong SpriteManager nhưng thiếu trong generate-zalo-tts.js: ${missingKeys.join(', ')}`
-    );
+  await t.test('Toàn bộ thành phần đánh vần (am_dau__*, van__*, thanh__*) trong AudioLibrary.ts đều phủ 100% (có mẫu hoặc pending)', () => {
+    const manifestSet = new Set(manifestKeys);
+    const missing = [];
+    for (const key of componentKeys) {
+      if (PENDING_COMPONENT_KEYS.has(key)) continue;
+      if (!manifestSet.has(key) || !resolveLearningSample(syllablesIndex, key)) {
+        missing.push(key);
+      }
+    }
+    assert.deepEqual(missing, [], `Thành phần ngữ âm trong kho chung thiếu mẫu: ${missing.join(', ')}`);
   });
 
-  await t.test('Từ vựng "cây" (tu__cay) và "hỏi" (tu__hoi) phải được định nghĩa chuẩn xác', () => {
-    assert.ok(zaloContent.includes("key: 'tu__cay'"), "Phải có key 'tu__cay'");
-    assert.ok(zaloContent.includes("key: 'tu__hoi'"), "Phải có key 'tu__hoi'");
+  await t.test('Từ vựng "cây" và "hỏi" có sẵn trong 44.1kHz Packs và đủ thành phần đánh vần trong kho chung', () => {
+    assert.ok(resolveSyllableEntry('cây', syllablesIndex.syllables), 'Từ "cây" phải có trong syllables-index');
+    assert.ok(resolveSyllableEntry('hỏi', syllablesIndex.syllables), 'Từ "hỏi" phải có trong syllables-index');
+    assert.ok(resolveLearningSample(syllablesIndex, 'van__a_hat_y'), 'Phải có van__a_hat_y trong kho âm thanh');
+    assert.ok(resolveLearningSample(syllablesIndex, 'van__oi'), 'Phải có van__oi trong kho âm thanh');
+    assert.ok(resolveLearningSample(syllablesIndex, 'thanh__hoi'), 'Phải có thanh__hoi trong kho âm thanh');
   });
 });

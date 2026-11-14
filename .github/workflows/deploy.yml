@@ -34,6 +34,49 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Offline audio packs (28 .bin files + syllables-index.<hash>.json, ~73 MiB) are gitignored.
+      # Distribution options:
+      #   1. Set repository variable AUDIO_PACKS_ARCHIVE_URL to a .tar.gz URL containing
+      #      packs/v1/pack_*.bin and syllables-index.*.json (extracted into public/audio/).
+      #   2. Publish a GitHub Release tagged AUDIO_PACKS_RELEASE_TAG (default: audio-packs-v1)
+      #      with either vietsyllables-packs-v1.tar.gz or the raw pack_*.bin + syllables-index.*.json assets.
+      - name: Download offline audio packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUDIO_PACKS_RELEASE_TAG: ${{ vars.AUDIO_PACKS_RELEASE_TAG || 'audio-packs-v1' }}
+          AUDIO_PACKS_ARCHIVE_URL: ${{ vars.AUDIO_PACKS_ARCHIVE_URL }}
+        run: |
+          set -euo pipefail
+          if node scripts/verify-vietsyllables-packs.js >/dev/null 2>&1; then
+            echo "Offline audio packs already present and verified."
+            exit 0
+          fi
+
+          mkdir -p public/audio/packs/v1
+
+          if [ -n "${AUDIO_PACKS_ARCHIVE_URL}" ]; then
+            echo "Downloading packs archive from AUDIO_PACKS_ARCHIVE_URL..."
+            curl -fsSL "${AUDIO_PACKS_ARCHIVE_URL}" -o /tmp/vietsyllables-packs.tar.gz
+            tar -xzf /tmp/vietsyllables-packs.tar.gz -C public/audio
+            rm -f /tmp/vietsyllables-packs.tar.gz
+          elif gh release view "${AUDIO_PACKS_RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Downloading packs from GitHub Release '${AUDIO_PACKS_RELEASE_TAG}'..."
+            if gh release download "${AUDIO_PACKS_RELEASE_TAG}" -p "vietsyllables-packs-*.tar.gz" -D /tmp >/dev/null 2>&1; then
+              tar -xzf /tmp/vietsyllables-packs-*.tar.gz -C public/audio
+              rm -f /tmp/vietsyllables-packs-*.tar.gz
+            else
+              gh release download "${AUDIO_PACKS_RELEASE_TAG}" -p "syllables-index.*.json" -D public/audio
+              gh release download "${AUDIO_PACKS_RELEASE_TAG}" -p "pack_*.bin" -D public/audio/packs/v1
+            fi
+          else
+            echo "::error::Offline audio packs are missing and neither AUDIO_PACKS_ARCHIVE_URL nor GitHub Release '${AUDIO_PACKS_RELEASE_TAG}' is available."
+            echo "Run 'node scripts/pack-vietsyllables-bundle.js' locally and upload the generated files from public/audio/packs/v1/ and public/audio/syllables-index.*.json to release '${AUDIO_PACKS_RELEASE_TAG}'."
+            exit 1
+          fi
+
+      - name: Verify offline audio packs integrity
+        run: node scripts/verify-vietsyllables-packs.js
+
       - name: Build with Vite
         run: npm run build
         env:

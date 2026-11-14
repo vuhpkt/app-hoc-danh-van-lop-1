@@ -6,6 +6,39 @@
 import type { PhonicsBreakdown, ToneType, Token } from '../../types/index.ts';
 import { TONES } from './vietnameseRules.ts';
 
+export interface PhonicsStepMeta {
+  role: 'initial' | 'rime' | 'intermediate' | 'tone' | 'syllable';
+  silent: boolean;
+  isCheckedIntermediate: boolean;
+  silentIfMissing: boolean;
+}
+
+export interface PhonicsAnalysis extends PhonicsBreakdown {
+  silentSteps: boolean[];
+  stepMetadata: PhonicsStepMeta[];
+}
+
+function spellingStepMetadata(formula: string[], hasInitial: boolean, rime: string): {
+  silentSteps: boolean[];
+  stepMetadata: PhonicsStepMeta[];
+} {
+  const stepMetadata = formula.map((_step, i): PhonicsStepMeta => {
+    const role = i === formula.length - 1 ? 'syllable'
+      : hasInitial && i === 0 ? 'initial'
+      : i === (hasInitial ? 1 : 0) ? 'rime'
+      : formula.length === 5 && i === 2 ? 'intermediate' : 'tone';
+    const isCheckedIntermediate = role === 'intermediate' && isCheckedRime(rime);
+    return {
+      role,
+      // Checked-rime step 3 borrows its sắc-tone syllable at runtime while keeping silentIfMissing if unavailable.
+      silent: false,
+      isCheckedIntermediate,
+      silentIfMissing: isCheckedIntermediate,
+    };
+  });
+  return { stepMetadata, silentSteps: stepMetadata.map((step) => step.silent) };
+}
+
 // Bảng ánh xạ nguyên âm có dấu về nguyên âm gốc + loại thanh điệu
 const VOWEL_TONE_MAP: Record<string, { base: string; tone: ToneType }> = {
   // a
@@ -301,7 +334,8 @@ export function generateSpellingFormula(
   tone: ToneType,
   toneName: string,
   rawWord: string
-): { formula: string[]; formulaText: string; ruleDescription: string } {
+): { formula: string[]; formulaText: string; ruleDescription: string;
+  silentSteps: boolean[]; stepMetadata: PhonicsStepMeta[] } {
   const hasInitial = Boolean(initialConsonant);
   const cleanRaw = rawWord.trim();
   const isNgang = tone === 'ngang';
@@ -317,7 +351,7 @@ export function generateSpellingFormula(
     const formula = [initialConsonant, rime, baseWord, toneName, cleanRaw];
     const formulaText = `${initialConsonant} - ${rime} - ${baseWord} - ${toneName} - ${cleanRaw}`;
     const ruleDescription = `Âm đầu "${initialConsonant}" ghép với vần "${rime}" thành tiếng "${baseWord}", thêm thanh ${toneName} được từ "${cleanRaw}".`;
-    return { formula, formulaText, ruleDescription };
+    return { formula, formulaText, ruleDescription, ...spellingStepMetadata(formula, hasInitial, rime) };
   }
 
   // TH 2: Có âm đầu + Thanh ngang (không dấu)
@@ -329,7 +363,7 @@ export function generateSpellingFormula(
     const formula = [initialConsonant, rime, cleanRaw];
     const formulaText = `${initialConsonant} - ${rime} - ${cleanRaw}`;
     const ruleDescription = `Âm đầu "${initialConsonant}" ghép với vần "${rime}" (thanh không) được tiếng "${cleanRaw}".`;
-    return { formula, formulaText, ruleDescription };
+    return { formula, formulaText, ruleDescription, ...spellingStepMetadata(formula, hasInitial, rime) };
   }
 
   // TH 3: Không có âm đầu + Có dấu thanh (khác ngang)
@@ -342,7 +376,7 @@ export function generateSpellingFormula(
     const formula = [rime, toneName, cleanRaw];
     const formulaText = `${rime} - ${toneName} - ${cleanRaw}`;
     const ruleDescription = `Tiếng khuyết âm đầu, vần "${rime}" thêm thanh ${toneName} được từ "${cleanRaw}".`;
-    return { formula, formulaText, ruleDescription };
+    return { formula, formulaText, ruleDescription, ...spellingStepMetadata(formula, hasInitial, rime) };
   }
 
   // TH 4: Không có âm đầu + Thanh ngang (không dấu)
@@ -351,14 +385,14 @@ export function generateSpellingFormula(
   const formula = [cleanRaw];
   const formulaText = `${cleanRaw} (đọc trơn)`;
   const ruleDescription = `Tiếng khuyết âm đầu và thanh ngang, phát âm trơn trực tiếp vần "${cleanRaw}".`;
-  return { formula, formulaText, ruleDescription };
+  return { formula, formulaText, ruleDescription, ...spellingStepMetadata(formula, hasInitial, rime) };
 }
 
 /**
  * HÀM CHÍNH: Phân rã 1 từ tiếng Việt bất kỳ thành các thành phần ngữ âm hoàn chỉnh
  */
-export function parseVietnamesePhonics(rawInput: string): PhonicsBreakdown {
-  const cleanInput = rawInput.trim().replace(/[.,!?:;""''(){}[\]]/g, '');
+export function parseVietnamesePhonics(rawInput: string): PhonicsAnalysis {
+  const cleanInput = rawInput.normalize('NFC').trim().replace(/[.,!?:;""''(){}[\]]/g, '');
   const lowerInput = cleanInput.toLowerCase();
 
   if (!cleanInput) {
@@ -371,6 +405,7 @@ export function parseVietnamesePhonics(rawInput: string): PhonicsBreakdown {
       toneName: 'không dấu (ngang)',
       baseWord: '',
       spellingFormula: [''],
+      ...spellingStepMetadata([''], false, ''),
       spellingFormulaText: '',
       ruleDescription: 'Vui lòng nhập từ để phân tích.',
     };
@@ -388,6 +423,7 @@ export function parseVietnamesePhonics(rawInput: string): PhonicsBreakdown {
       toneName: special.toneName ?? 'không dấu (ngang)',
       baseWord: special.baseWord ?? lowerInput,
       spellingFormula: special.spellingFormula ?? [lowerInput],
+      ...spellingStepMetadata(special.spellingFormula ?? [lowerInput], Boolean(special.initialConsonant), special.rime ?? ''),
       spellingFormulaText: special.spellingFormulaText ?? lowerInput,
       ruleDescription: `Từ đặc biệt/bất quy tắc trong từ điển ngữ âm.`,
     };
@@ -400,7 +436,7 @@ export function parseVietnamesePhonics(rawInput: string): PhonicsBreakdown {
   const { initialConsonant, rime, baseWord } = extractInitialAndRime(unaccentedWord);
 
   // 4. Tạo chuỗi đánh vần
-  const { formula, formulaText, ruleDescription } = generateSpellingFormula(
+  const { formula, formulaText, ruleDescription, silentSteps, stepMetadata } = generateSpellingFormula(
     initialConsonant,
     rime,
     baseWord,
@@ -418,6 +454,8 @@ export function parseVietnamesePhonics(rawInput: string): PhonicsBreakdown {
     toneName,
     baseWord,
     spellingFormula: formula,
+    silentSteps,
+    stepMetadata,
     spellingFormulaText: formulaText,
     ruleDescription,
   };

@@ -3,9 +3,9 @@ import { Volume2 } from 'lucide-react';
 import {
   ALPHABET_LETTERS,
   COMPOUND_CONSONANTS,
-  LetterItem
 } from '../core/data/vietnameseAlphabet.ts';
-import { spriteManager } from '../core/audio/SpriteManager.ts';
+import { LessonPlayer } from '../core/audio/LessonPlayer.ts';
+import { PENDING_COMPONENT_KEYS } from '../core/audio/pendingKeys.ts';
 import { LetterCard } from '../components/alphabet/LetterCard.tsx';
 
 type AlphabetTab = 'letters' | 'compounds';
@@ -16,47 +16,20 @@ export const AlphabetLearningPage: React.FC = () => {
   // Trạng thái phát âm
   const [activeAudioKey, setActiveAudioKey] = useState<string | null>(null);
 
-  // Nạp trước sprite khi vào trang
-  useEffect(() => {
-    spriteManager.loadSprite();
-    return () => {
-      spriteManager.stop();
-    };
-  }, []);
+  const [audioError, setAudioError] = useState(false);
+  useEffect(() => () => LessonPlayer.stop(), []);
 
-  // Dừng âm thanh khi chuyển tab
   const handleTabChange = (tab: AlphabetTab) => {
-    spriteManager.stop();
+    LessonPlayer.stop();
     setActiveAudioKey(null);
     setActiveTab(tab);
   };
 
-  // Phát âm chữ cái (theo Âm: "bờ", "cờ", "ca", "dờ"...)
-  const handlePlayLetter = async (letter: LetterItem) => {
-    spriteManager.stop();
-    setActiveAudioKey(letter.spriteKey);
-
-    try {
-      await spriteManager.playAudioSegment(letter.spriteKey);
-    } catch (err) {
-      console.warn('Lỗi phát âm chữ cái:', err);
-    } finally {
-      setActiveAudioKey((prev) => (prev === letter.spriteKey ? null : prev));
-    }
-  };
-
-  // Phát âm âm ghép ("chờ", "gờ", "ngờ"...)
-  const handlePlayCompound = async (spriteKey: string) => {
-    spriteManager.stop();
-    setActiveAudioKey(spriteKey);
-
-    try {
-      await spriteManager.playAudioSegment(spriteKey);
-    } catch (err) {
-      console.warn('Lỗi phát âm âm ghép:', err);
-    } finally {
-      setActiveAudioKey((prev) => (prev === spriteKey ? null : prev));
-    }
+  const handlePlay = (key: string) => {
+    if (PENDING_COMPONENT_KEYS.has(key)) return;
+    setAudioError(false);
+    setActiveAudioKey(key);
+    LessonPlayer.playSample(key, 1, { component: true }, () => setActiveAudioKey(null), () => setAudioError(true));
   };
 
   return (
@@ -110,6 +83,7 @@ export const AlphabetLearningPage: React.FC = () => {
           </div>
         </div>
 
+        {audioError && <p role="status" className="mb-3 text-sm text-rose-700">Không mở được mẫu âm. Hãy thử lại.</p>}
         {/* TAB 1: 29 CHỮ CÁI (KHÔNG PHÂN CHIA NGUYÊN ÂM / PHỤ ÂM) */}
         {activeTab === 'letters' && (
           <div>
@@ -125,8 +99,8 @@ export const AlphabetLearningPage: React.FC = () => {
                 <LetterCard
                   key={item.letter}
                   letter={item}
-                  isPlaying={activeAudioKey === item.spriteKey}
-                  onClick={() => handlePlayLetter(item)}
+                  isPlaying={activeAudioKey === item.sampleKey}
+                  onClick={() => handlePlay(item.sampleKey)}
                 />
               ))}
             </div>
@@ -144,33 +118,42 @@ export const AlphabetLearningPage: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
               {COMPOUND_CONSONANTS.map((comp) => {
-                const isPlaying = activeAudioKey === comp.spriteKey;
+                const isPlaying = activeAudioKey === comp.sampleKey;
+                const isPending = PENDING_COMPONENT_KEYS.has(comp.sampleKey);
                 return (
                   <button
                     key={comp.consonant}
                     type="button"
-                    onClick={() => handlePlayCompound(comp.spriteKey)}
-                    aria-label={`Âm ghép ${comp.consonant}`}
+                    disabled={isPending}
+                    onClick={() => handlePlay(comp.sampleKey)}
+                    title={isPending ? 'Chờ bổ sung âm thanh' : undefined}
+                    aria-label={`Âm ghép ${comp.consonant}${isPending ? ' (Chờ bổ sung âm thanh)' : ''}`}
                     className={`
-                      relative group flex flex-col items-center justify-between p-4 rounded-3xl border-2 transition-all duration-150 select-none cursor-pointer outline-none min-h-[110px]
+                      relative group flex flex-col items-center justify-between p-4 rounded-3xl border-2 transition-all duration-150 select-none outline-none min-h-[110px]
                       focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2
                       ${
-                        isPlaying
-                          ? 'bg-amber-100 border-amber-500 shadow-[0_6px_0_#d97706] -translate-y-1 scale-105'
-                          : 'bg-[#FFFDF9] hover:bg-amber-50/70 border-[#F6EAD8] hover:border-amber-300 shadow-[0_4px_0_#F0DFCA] hover:shadow-[0_5px_0_#FCD34D] hover:-translate-y-0.5 active:translate-y-1 active:shadow-none'
+                        isPending
+                          ? 'bg-stone-100/80 border-stone-200 text-stone-400 cursor-not-allowed opacity-75'
+                          : isPlaying
+                          ? 'cursor-pointer bg-amber-100 border-amber-500 shadow-[0_6px_0_#d97706] -translate-y-1 scale-105'
+                          : 'cursor-pointer bg-[#FFFDF9] hover:bg-amber-50/70 border-[#F6EAD8] hover:border-amber-300 shadow-[0_4px_0_#F0DFCA] hover:shadow-[0_5px_0_#FCD34D] hover:-translate-y-0.5 active:translate-y-1 active:shadow-none'
                       }
                     `}
                   >
                     <div className="my-auto">
                       <span className={`text-4xl font-extrabold tracking-tight transition-colors ${
-                        isPlaying ? 'text-amber-950' : 'text-stone-800 group-hover:text-amber-950'
+                        isPending ? 'text-stone-400' : isPlaying ? 'text-amber-950' : 'text-stone-800 group-hover:text-amber-950'
                       }`}>
                         {comp.consonant}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-center h-4 mt-2">
-                      {isPlaying ? (
+                      {isPending ? (
+                        <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                          Chờ bổ sung âm thanh
+                        </span>
+                      ) : isPlaying ? (
                         <Volume2 className="w-4 h-4 text-amber-600 animate-pulse" />
                       ) : (
                         <Volume2 className="w-3.5 h-3.5 text-stone-300 group-hover:text-amber-500 transition-colors" />

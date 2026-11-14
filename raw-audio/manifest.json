@@ -230,21 +230,6 @@
     "text": "ia"
   },
   {
-    "key": "van__ya",
-    "filename": "van__ya.mp3",
-    "text": "ya"
-  },
-  {
-    "key": "van__ie",
-    "filename": "van__ie.mp3",
-    "text": "iê"
-  },
-  {
-    "key": "van__ye",
-    "filename": "van__ye.mp3",
-    "text": "yê"
-  },
-  {
     "key": "van__ua",
     "filename": "van__ua.mp3",
     "text": "ua"
@@ -253,16 +238,6 @@
     "key": "van__ua_horn",
     "filename": "van__ua_horn.mp3",
     "text": "ưa"
-  },
-  {
-    "key": "van__uo_hat",
-    "filename": "van__uo_hat.mp3",
-    "text": "uô"
-  },
-  {
-    "key": "van__uo_horn",
-    "filename": "van__uo_horn.mp3",
-    "text": "ươ"
   },
   {
     "key": "van__ai",
@@ -407,7 +382,7 @@
   {
     "key": "van__ui_horn_i",
     "filename": "van__ui_horn_i.mp3",
-    "text": "uôi"
+    "text": "ươi"
   },
   {
     "key": "van__a_breve_m",
@@ -453,11 +428,6 @@
     "key": "van__um",
     "filename": "van__um.mp3",
     "text": "um"
-  },
-  {
-    "key": "van__u_horn_m",
-    "filename": "van__u_horn_m.mp3",
-    "text": "ưm"
   },
   {
     "key": "van__iem",
@@ -535,11 +505,6 @@
     "text": "un"
   },
   {
-    "key": "van__u_horn_n",
-    "filename": "van__u_horn_n.mp3",
-    "text": "ưn"
-  },
-  {
     "key": "van__ien",
     "filename": "van__ien.mp3",
     "text": "iên"
@@ -570,11 +535,6 @@
     "text": "oăn"
   },
   {
-    "key": "van__uen",
-    "filename": "van__uen.mp3",
-    "text": "uên"
-  },
-  {
     "key": "van__uan_hat_a",
     "filename": "van__uan_hat_a.mp3",
     "text": "uân"
@@ -598,16 +558,6 @@
     "key": "van__a_hat_ng",
     "filename": "van__a_hat_ng.mp3",
     "text": "âng"
-  },
-  {
-    "key": "van__eng",
-    "filename": "van__eng.mp3",
-    "text": "eng"
-  },
-  {
-    "key": "van__e_hat_ng",
-    "filename": "van__e_hat_ng.mp3",
-    "text": "êng"
   },
   {
     "key": "van__ong",
@@ -740,11 +690,6 @@
     "text": "úp"
   },
   {
-    "key": "van__u_horn_p",
-    "filename": "van__u_horn_p.mp3",
-    "text": "úp"
-  },
-  {
     "key": "van__iep",
     "filename": "van__iep.mp3",
     "text": "iếp"
@@ -870,16 +815,6 @@
     "text": "ấc"
   },
   {
-    "key": "van__ec",
-    "filename": "van__ec.mp3",
-    "text": "éc"
-  },
-  {
-    "key": "van__e_hat_c",
-    "filename": "van__e_hat_c.mp3",
-    "text": "ếc"
-  },
-  {
     "key": "van__oc",
     "filename": "van__oc.mp3",
     "text": "óc"
@@ -948,465 +883,5 @@
     "key": "van__uych",
     "filename": "van__uych.mp3",
     "text": "uých"
-  },
-  {
-    "key": "tu__giat_sac",
-    "filename": "tu__giat_sac.mp3",
-    "text": "giắt"
-  },
-  {
-    "key": "tu__giat",
-    "filename": "tu__giat.mp3",
-    "text": "giặt"
-  },
-  {
-    "key": "tu__hoc",
-    "filename": "tu__hoc.mp3",
-    "text": "học"
-  },
-  {
-    "key": "tu__hoc_sac",
-    "filename": "tu__hoc_sac.mp3",
-    "text": "hóc"
-  },
-  {
-    "key": "tu__vit",
-    "filename": "tu__vit.mp3",
-    "text": "vịt"
-  },
-  {
-    "key": "tu__vit_sac",
-    "filename": "tu__vit_sac.mp3",
-    "text": "vít"
-  },
-  {
-    "key": "tu__mat",
-    "filename": "tu__mat.mp3",
-    "text": "mặt"
-  },
-  {
-    "key": "tu__mat_sac",
-    "filename": "tu__mat_sac.mp3",
-    "text": "mắt"
-  },
-  {
-    "key": "tu__quat_sac",
-    "filename": "tu__quat_sac.mp3",
-    "text": "quát"
-  },
-  {
-    "key": "tu__quat",
-    "filename": "tu__quat.mp3",
-    "text": "quạt"
-  },
-  {
-    "key": "tu__chuot_sac",
-    "filename": "tu__chuot_sac.mp3",
-    "text": "chuốt"
-  },
-  {
-    "key": "tu__chuot",
-    "filename": "tu__chuot.mp3",
-    "text": "chuột"
-  },
-  {
-    "key": "tu__hat",
-    "filename": "tu__hat.mp3",
-    "text": "hát"
-  },
-  {
-    "key": "tu__bat",
-    "filename": "tu__bat.mp3",
-    "text": "bắt"
-  },
-  {
-    "key": "tu__quoc",
-    "filename": "tu__quoc.mp3",
-    "text": "quốc"
-  },
-  {
-    "key": "tu__sach",
-    "filename": "tu__sach.mp3",
-    "text": "sách"
-  },
-  {
-    "key": "tu__truong_ngang",
-    "filename": "tu__truong_ngang.mp3",
-    "text": "trương"
-  },
-  {
-    "key": "tu__truong",
-    "filename": "tu__truong.mp3",
-    "text": "trường"
-  },
-  {
-    "key": "tu__khuyu_ngang",
-    "filename": "tu__khuyu_ngang.mp3",
-    "text": "khuyu"
-  },
-  {
-    "key": "tu__quang",
-    "filename": "tu__quang.mp3",
-    "text": "quang"
-  },
-  {
-    "key": "tu__khuyu",
-    "filename": "tu__khuyu.mp3",
-    "text": "khuỷu"
-  },
-  {
-    "key": "tu__nguyen",
-    "filename": "tu__nguyen.mp3",
-    "text": "nguyễn"
-  },
-  {
-    "key": "tu__chich",
-    "filename": "tu__chich.mp3",
-    "text": "chích"
-  },
-  {
-    "key": "tu__choe",
-    "filename": "tu__choe.mp3",
-    "text": "chòe"
-  },
-  {
-    "key": "tu__huych",
-    "filename": "tu__huych.mp3",
-    "text": "huých"
-  },
-  {
-    "key": "tu__chim",
-    "filename": "tu__chim.mp3",
-    "text": "chim"
-  },
-  {
-    "key": "tu__hoa",
-    "filename": "tu__hoa.mp3",
-    "text": "hoa"
-  },
-  {
-    "key": "tu__me_ngang",
-    "filename": "tu__me_ngang.mp3",
-    "text": "me"
-  },
-  {
-    "key": "tu__me",
-    "filename": "tu__me.mp3",
-    "text": "mẹ"
-  },
-  {
-    "key": "tu__be_ngang",
-    "filename": "tu__be_ngang.mp3",
-    "text": "be"
-  },
-  {
-    "key": "tu__be",
-    "filename": "tu__be.mp3",
-    "text": "bé"
-  },
-  {
-    "key": "tu__ban_ngang",
-    "filename": "tu__ban_ngang.mp3",
-    "text": "ban"
-  },
-  {
-    "key": "tu__ban",
-    "filename": "tu__ban.mp3",
-    "text": "bạn"
-  },
-  {
-    "key": "tu__it_nang",
-    "filename": "tu__it_nang.mp3",
-    "text": "ịt"
-  },
-  {
-    "key": "tu__ac_nang",
-    "filename": "tu__ac_nang.mp3",
-    "text": "ạc"
-  },
-  {
-    "key": "tu__cua",
-    "filename": "tu__cua.mp3",
-    "text": "của"
-  },
-  {
-    "key": "tu__cua_ngang",
-    "filename": "tu__cua_ngang.mp3",
-    "text": "cua"
-  },
-  {
-    "key": "tu__em",
-    "filename": "tu__em.mp3",
-    "text": "em"
-  },
-  {
-    "key": "tu__khang",
-    "filename": "tu__khang.mp3",
-    "text": "khang"
-  },
-  {
-    "key": "tu__trang",
-    "filename": "tu__trang.mp3",
-    "text": "trang"
-  },
-  {
-    "key": "tu__tieng",
-    "filename": "tu__tieng.mp3",
-    "text": "tiếng"
-  },
-  {
-    "key": "tu__tieng_ngang",
-    "filename": "tu__tieng_ngang.mp3",
-    "text": "tiêng"
-  },
-  {
-    "key": "tu__hot",
-    "filename": "tu__hot.mp3",
-    "text": "hót"
-  },
-  {
-    "key": "tu__liu_sac",
-    "filename": "tu__liu_sac.mp3",
-    "text": "líu"
-  },
-  {
-    "key": "tu__liu",
-    "filename": "tu__liu.mp3",
-    "text": "liu"
-  },
-  {
-    "key": "tu__lo",
-    "filename": "tu__lo.mp3",
-    "text": "lo"
-  },
-  {
-    "key": "tu__tren",
-    "filename": "tu__tren.mp3",
-    "text": "trên"
-  },
-  {
-    "key": "tu__canh_huyen",
-    "filename": "tu__canh_huyen.mp3",
-    "text": "cành"
-  },
-  {
-    "key": "tu__canh",
-    "filename": "tu__canh.mp3",
-    "text": "canh"
-  },
-  {
-    "key": "tu__cay",
-    "filename": "tu__cay.mp3",
-    "text": "cây"
-  },
-  {
-    "key": "tu__bai_huyen",
-    "filename": "tu__bai_huyen.mp3",
-    "text": "bài"
-  },
-  {
-    "key": "tu__bai",
-    "filename": "tu__bai.mp3",
-    "text": "bai"
-  },
-  {
-    "key": "tu__vui",
-    "filename": "tu__vui.mp3",
-    "text": "vui"
-  },
-  {
-    "key": "tu__ve_hoi",
-    "filename": "tu__ve_hoi.mp3",
-    "text": "vẻ"
-  },
-  {
-    "key": "tu__ve",
-    "filename": "tu__ve.mp3",
-    "text": "ve"
-  },
-  {
-    "key": "tu__ve_huyen",
-    "filename": "tu__ve_huyen.mp3",
-    "text": "vè"
-  },
-  {
-    "key": "tu__cai",
-    "filename": "tu__cai.mp3",
-    "text": "cái"
-  },
-  {
-    "key": "tu__cai_ngang",
-    "filename": "tu__cai_ngang.mp3",
-    "text": "cai"
-  },
-  {
-    "key": "tu__sau",
-    "filename": "tu__sau.mp3",
-    "text": "sâu"
-  },
-  {
-    "key": "tu__dau_huyen",
-    "filename": "tu__dau_huyen.mp3",
-    "text": "đầu"
-  },
-  {
-    "key": "tu__dau",
-    "filename": "tu__dau.mp3",
-    "text": "đâu"
-  },
-  {
-    "key": "tu__giup",
-    "filename": "tu__giup.mp3",
-    "text": "giúp"
-  },
-  {
-    "key": "tu__cho",
-    "filename": "tu__cho.mp3",
-    "text": "cho"
-  },
-  {
-    "key": "tu__ngoan",
-    "filename": "tu__ngoan.mp3",
-    "text": "ngoan"
-  },
-  {
-    "key": "tu__cham",
-    "filename": "tu__cham.mp3",
-    "text": "chăm"
-  },
-  {
-    "key": "tu__chi_hoi",
-    "filename": "tu__chi_hoi.mp3",
-    "text": "chỉ"
-  },
-  {
-    "key": "tu__chi",
-    "filename": "tu__chi.mp3",
-    "text": "chi"
-  },
-  {
-    "key": "tu__co",
-    "filename": "tu__co.mp3",
-    "text": "cô"
-  },
-  {
-    "key": "tu__giao",
-    "filename": "tu__giao.mp3",
-    "text": "giao"
-  },
-  {
-    "key": "tu__giao_sac",
-    "filename": "tu__giao_sac.mp3",
-    "text": "giáo"
-  },
-  {
-    "key": "tu__khen",
-    "filename": "tu__khen.mp3",
-    "text": "khen"
-  },
-  {
-    "key": "tu__diem_hoi",
-    "filename": "tu__diem_hoi.mp3",
-    "text": "điểm"
-  },
-  {
-    "key": "tu__diem",
-    "filename": "tu__diem.mp3",
-    "text": "điêm"
-  },
-  {
-    "key": "tu__muoi_huyen",
-    "filename": "tu__muoi_huyen.mp3",
-    "text": "mười"
-  },
-  {
-    "key": "tu__muoi",
-    "filename": "tu__muoi.mp3",
-    "text": "mươi"
-  },
-  {
-    "key": "tu__khan",
-    "filename": "tu__khan.mp3",
-    "text": "khăn"
-  },
-  {
-    "key": "tu__sach_nang",
-    "filename": "tu__sach_nang.mp3",
-    "text": "sạch"
-  },
-  {
-    "key": "tu__chu_sac",
-    "filename": "tu__chu_sac.mp3",
-    "text": "chú"
-  },
-  {
-    "key": "tu__chu",
-    "filename": "tu__chu.mp3",
-    "text": "chu"
-  },
-  {
-    "key": "tu__boi",
-    "filename": "tu__boi.mp3",
-    "text": "bơi"
-  },
-  {
-    "key": "tu__nhanh",
-    "filename": "tu__nhanh.mp3",
-    "text": "nhanh"
-  },
-  {
-    "key": "tu__gap_sac",
-    "filename": "tu__gap_sac.mp3",
-    "text": "gấp"
-  },
-  {
-    "key": "tu__gap_nang",
-    "filename": "tu__gap_nang.mp3",
-    "text": "gập"
-  },
-  {
-    "key": "tu__tay",
-    "filename": "tu__tay.mp3",
-    "text": "tay"
-  },
-  {
-    "key": "tu__con",
-    "filename": "tu__con.mp3",
-    "text": "con"
-  },
-  {
-    "key": "tu__ca_sac",
-    "filename": "tu__ca_sac.mp3",
-    "text": "cá"
-  },
-  {
-    "key": "tu__ca",
-    "filename": "tu__ca.mp3",
-    "text": "ca"
-  },
-  {
-    "key": "tu__nho_hoi",
-    "filename": "tu__nho_hoi.mp3",
-    "text": "nhỏ"
-  },
-  {
-    "key": "tu__hoi",
-    "filename": "tu__hoi.mp3",
-    "text": "hỏi"
-  },
-  {
-    "key": "tu__nho",
-    "filename": "tu__nho.mp3",
-    "text": "nho"
-  },
-  {
-    "key": "tu__lop",
-    "filename": "tu__lop.mp3",
-    "text": "lớp"
-  },
-  {
-    "key": "tu__lop_ngang",
-    "filename": "tu__lop_ngang.mp3",
-    "text": "lơp"
   }
 ]

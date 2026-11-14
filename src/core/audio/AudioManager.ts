@@ -19,10 +19,6 @@ export class AudioManager {
     return webAudioEngine.getAudioContext();
   }
 
-  public playTone(freq = 440, duration = 0.2): void {
-    webAudioEngine.playSyntheticTone('tone', 'ngang', duration * 1000, 1.0, freq);
-  }
-
   public playClickSound(): void {
     webAudioEngine.playCue(780, 70);
   }
@@ -33,9 +29,7 @@ export class AudioManager {
     setTimeout(() => webAudioEngine.playCue(783.99, 250), 220);
   }
 
-  public stop(): void {
-    webAudioEngine.stop();
-  }
+
 }
 
 export const audioManager = AudioManager.getInstance();

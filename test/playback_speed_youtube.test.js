@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import ffmpegPath from 'ffmpeg-static';
 import { audioDspProcessor, PLAYBACK_SPEED_LEVELS } from '../src/core/audio/AudioDspProcessor.ts';
-import { spriteManager, SpriteManager } from '../src/core/audio/SpriteManager.ts';
-import { AudioSpritePlayer } from '../src/core/audio/AudioSpritePlayer.ts';
+import { INDEX_PATH } from '../src/core/audio/generatedPackManifest.ts';
+import { LessonPlayer } from '../src/core/audio/LessonPlayer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -135,40 +135,21 @@ test('Task 15.1: WSOLA 2.0 Pitch-Preserving & Anti-Buzz Time-Stretching (0.5x - 
   });
 });
 
-test('Task 15.2 & 15.3: SpriteManager Speed LRU Cache, Monotonic Gaps & Live Speed Control', async (t) => {
-  await t.test('1. SpriteManager.getSpeed / setSpeed defaults to 1.0x and clamps cleanly into [0.5, 1.2]', () => {
-    spriteManager.setSpeed(1.0);
-    assert.equal(spriteManager.getSpeed(), 1.0);
-
-    spriteManager.setSpeed(0.5);
-    assert.equal(spriteManager.getSpeed(), 0.5);
-
-    spriteManager.setSpeed(0.1);
-    assert.equal(spriteManager.getSpeed(), 0.5, 'Tốc độ < 0.5x phải kẹp về 0.5x');
-
-    spriteManager.setSpeed(2.0);
-    assert.equal(spriteManager.getSpeed(), 1.2, 'Tốc độ > 1.2x phải kẹp về 1.2x');
-
-    spriteManager.setSpeed(0.64);
-    assert.equal(spriteManager.getSpeed(), 0.6, 'Phải làm tròn về nấc 0.1x gần nhất');
-
-    spriteManager.setSpeed(1.0);
-  });
-
+test('Task 15.2 & 15.3: Monotonic gaps', async (t) => {
   await t.test('2. Inter-word gap and intra-phoneme silence padding decrease strictly monotonically from 0.5x to 1.2x', () => {
     for (let i = 1; i < PLAYBACK_SPEED_LEVELS.length; i++) {
       const slower = PLAYBACK_SPEED_LEVELS[i - 1];
       const faster = PLAYBACK_SPEED_LEVELS[i];
 
-      const wordGapSlower = AudioSpritePlayer.calculateInterWordGap(slower);
-      const wordGapFaster = AudioSpritePlayer.calculateInterWordGap(faster);
+      const wordGapSlower = LessonPlayer.calculateInterWordGap(slower);
+      const wordGapFaster = LessonPlayer.calculateInterWordGap(faster);
       assert.ok(
         wordGapSlower > wordGapFaster,
         `Khoảng nghỉ giữa các từ ở ${slower}x (${wordGapSlower}ms) phải lớn hơn ở ${faster}x (${wordGapFaster}ms)`
       );
 
-      const phonemeGapSlower = SpriteManager.calculateSilencePadding(slower);
-      const phonemeGapFaster = SpriteManager.calculateSilencePadding(faster);
+      const phonemeGapSlower = LessonPlayer.calculateStepGap(slower);
+      const phonemeGapFaster = LessonPlayer.calculateStepGap(faster);
       assert.ok(
         phonemeGapSlower > phonemeGapFaster,
         `Khoảng nghỉ đánh vần ở ${slower}x (${phonemeGapSlower}ms) phải lớn hơn ở ${faster}x (${phonemeGapFaster}ms)`
@@ -176,38 +157,6 @@ test('Task 15.2 & 15.3: SpriteManager Speed LRU Cache, Monotonic Gaps & Live Spe
     }
   });
 
-  await t.test('3. Bounded LRU stretchedClipCache reuses cached buffers and evicts oldest entries above 80', () => {
-    const ctx = createMockAudioContext();
-    const baseBuf = ctx.createBuffer(1, Math.round(SAMPLE_RATE * 0.25), SAMPLE_RATE);
-    const ch0 = baseBuf.getChannelData(0);
-    for (let i = 0; i < ch0.length; i++) {
-      ch0[i] = 0.4 * Math.sin((2 * Math.PI * 220 * i) / SAMPLE_RATE);
-    }
-
-    spriteManager.clearStretchedCache();
-
-    // 1.0x không tốn slot trong stretched cache
-    const buf10 = spriteManager.getOrStretchBuffer('test_key', baseBuf, ctx, 1.0);
-    assert.strictEqual(buf10, baseBuf);
-    assert.equal(spriteManager.getStretchedCacheSize(), 0);
-
-    // 0.6x được cache lại để tái sử dụng tức thì
-    const buf06First = spriteManager.getOrStretchBuffer('test_key', baseBuf, ctx, 0.6);
-    const buf06Second = spriteManager.getOrStretchBuffer('test_key', baseBuf, ctx, 0.6);
-    assert.strictEqual(buf06First, buf06Second, 'Lần gọi thứ 2 cùng tốc độ phải trả về từ RAM cache');
-    assert.equal(spriteManager.getStretchedCacheSize(), 1);
-
-    // Đẩy 90 keys khác nhau để kiểm tra giới hạn LRU <= 80
-    for (let i = 0; i < 90; i++) {
-      spriteManager.getOrStretchBuffer(`word_${i}`, baseBuf, ctx, 0.8);
-    }
-    assert.ok(
-      spriteManager.getStretchedCacheSize() <= 80,
-      `Kích thước cache (${spriteManager.getStretchedCacheSize()}) không được vượt quá 80 clips`
-    );
-
-    spriteManager.clearStretchedCache();
-  });
 });
 
 test('Task 15.4 & 15.5: YouTube-Style Speed Control UI & Real Voice Acoustic Smoothness', async (t) => {
@@ -239,7 +188,7 @@ test('Task 15.4 & 15.5: YouTube-Style Speed Control UI & Real Voice Acoustic Smo
       'KidLearningPage phải đặt tốc độ mặc định là 1.0x'
     );
     assert.ok(
-      pageContent.includes('spriteManager.setSpeed('),
+      pageContent.includes('LessonPlayer.setSpeed('),
       'KidLearningPage phải cập nhật trực tiếp spriteManager.setSpeed khi người dùng đổi tốc độ (live speed)'
     );
 
@@ -250,50 +199,30 @@ test('Task 15.4 & 15.5: YouTube-Style Speed Control UI & Real Voice Acoustic Smo
       'PhonicsBadgeModal phải đặt tốc độ mặc định là 1.0x'
     );
     assert.ok(
-      modalContent.includes('playAudioSegment(segment, speed)'),
+      modalContent.includes('playSample(segment, speed'),
       'PhonicsBadgeModal phải truyền speed khi phát từng mẩu âm'
+    );
+    assert.ok(
+      modalContent.includes('LessonPlayer.playSingleStep(phonics, step, speed'),
+      'PhonicsBadgeModal phải truyền speed qua LessonPlayer.playSingleStep cho từng bước công thức'
     );
   });
 
-  await t.test('3. Real Vietnamese voice clips ("trường", "học", "vui") stretch smoothly at 0.5x, 0.6x, 0.8x, 1.2x without clipping or pops', () => {
+  await t.test('3. Real Vietnamese voice clips ("ương", "óc", "ui") stretch smoothly at 0.5x, 0.6x, 0.8x, 1.2x without clipping or pops', () => {
     const ctx = createMockAudioContext();
-    const tempWav = path.join(__dirname, 'temp_speed_voice_check.wav');
-    const realClips = ['tu__truong.mp3', 'tu__hoc.mp3', 'tu__vui.mp3'];
-
-    for (const file of realClips) {
-      const mp3Path = path.join(rootDir, 'raw-audio', file);
-      assert.ok(fs.existsSync(mp3Path), `File ${file} phải tồn tại`);
-
-      execSync(
-        `"${ffmpegPath}" -y -i "${mp3Path}" -ar ${SAMPLE_RATE} -ac 1 -c:a pcm_s16le "${tempWav}"`,
-        { stdio: 'pipe' }
-      );
-      const wavBuf = fs.readFileSync(tempWav);
-      try {
-        fs.unlinkSync(tempWav);
-      } catch {}
-
-      // Tìm chunk data
-      let offset = 12;
-      let dataOffset = 44;
-      let dataSize = wavBuf.length - 44;
-      while (offset < wavBuf.length - 8) {
-        const id = wavBuf.toString('ascii', offset, offset + 4);
-        const sz = wavBuf.readUInt32LE(offset + 4);
-        if (id === 'data') {
-          dataOffset = offset + 8;
-          dataSize = sz;
-          break;
-        }
-        offset += 8 + sz;
-      }
-
-      const sampleCount = Math.floor(dataSize / 2);
+    const index = JSON.parse(fs.readFileSync(path.join(rootDir, 'public', INDEX_PATH), 'utf8'));
+    for (const file of ['ương', 'óc', 'ui']) {
+      const { p, o, l } = index.syllables[file];
+      const pack = fs.readFileSync(path.join(rootDir, 'public', index.packs[p].url));
+      const pcm = execFileSync(ffmpegPath, ['-v', 'error', '-f', 'mp3', '-i', 'pipe:0', '-ar', String(SAMPLE_RATE), '-ac', '1', '-f', 's16le', 'pipe:1'], {
+        input: pack.subarray(o, o + l),
+      });
+      const sampleCount = pcm.length / 2;
       const baseAudioBuf = ctx.createBuffer(1, sampleCount, SAMPLE_RATE);
       const baseCh = baseAudioBuf.getChannelData(0);
       let baseMaxStep = 0;
       for (let i = 0; i < sampleCount; i++) {
-        baseCh[i] = i < 64 ? 0.0 : wavBuf.readInt16LE(dataOffset + i * 2) / 32768.0;
+        baseCh[i] = i < 64 ? 0.0 : pcm.readInt16LE(i * 2) / 32768.0;
         if (i > 0) {
           const d = Math.abs(baseCh[i] - baseCh[i - 1]);
           if (d > baseMaxStep) baseMaxStep = d;

@@ -1,3 +1,4 @@
+import { INDEX_PATH } from '../src/core/audio/generatedPackManifest.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,14 +11,20 @@ import {
   RIME_CATEGORIES,
   blendSoundWithPhonics
 } from '../src/core/data/vietnameseAlphabet.ts';
+import { PENDING_COMPONENT_KEYS } from '../src/core/audio/pendingKeys.ts';
+import { COMPONENT_SYLLABLES } from '../src/core/audio/componentSyllables.ts';
+import { resolveSyllableEntry } from '../src/core/audio/vietnameseToneNormalize.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.join(__dirname, '..');
-const mapPath = path.join(rootDir, 'public', 'audio', 'audio-map.json');
+const mapPath = path.join(rootDir, 'public', INDEX_PATH);
+const pendingPath = path.join(rootDir, 'raw-audio', 'pending-rimes.json');
 
 test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
-  const audioMap = JSON.parse(fs.readFileSync(mapPath, 'utf-8'));
+  const syllablesIndex = JSON.parse(fs.readFileSync(mapPath, 'utf-8'));
+  const audioMap = Object.fromEntries(Object.entries(COMPONENT_SYLLABLES).map(([key, syllable]) => [key, resolveSyllableEntry(syllable, syllablesIndex.syllables)?.entry]));
+  const pendingKeys = new Set(JSON.parse(fs.readFileSync(pendingPath, 'utf-8')).map(p => p.key));
 
   await t.test('1. ALPHABET_LETTERS chứa đúng 29 chữ cái tiếng Việt chuẩn', () => {
     assert.equal(ALPHABET_LETTERS.length, 29, `Phải có đúng 29 chữ cái, thực tế có ${ALPHABET_LETTERS.length}`);
@@ -36,24 +43,23 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     }
   });
 
-  await t.test('2. 100% 29 chữ cái đều có spriteKey hợp lệ và phát âm theo Âm', () => {
+  await t.test('2. 100% 29 chữ cái đều có sampleKey hợp lệ và phát âm theo Âm', () => {
     for (const letter of ALPHABET_LETTERS) {
       assert.ok(letter.uppercase, `Chữ cái ${letter.uppercase} phải có uppercase`);
       assert.ok(letter.lowercase, `Chữ cái ${letter.uppercase} phải có lowercase`);
       assert.ok(letter.soundLabel, `Chữ cái ${letter.uppercase} phải có soundLabel`);
-      assert.ok(letter.spriteKey, `Chữ cái ${letter.uppercase} phải có spriteKey`);
+      assert.ok(letter.sampleKey, `Chữ cái ${letter.uppercase} phải có sampleKey`);
 
-      // Kiểm tra spriteKey tồn tại trong audio-map.json
-      const seg = audioMap[letter.spriteKey];
-      assert.ok(seg, `Sprite key ${letter.spriteKey} của chữ ${letter.uppercase} phải tồn tại trong audio-map.json`);
-      assert.ok(seg.duration >= 0.25, `Sprite key ${letter.spriteKey} phải có duration >= 0.25s (thực tế: ${seg.duration}s)`);
+      // Kiểm tra sampleKey tồn tại trong chỉ mục kho âm
+      const seg = audioMap[letter.sampleKey];
+      assert.ok(seg, `Sprite key ${letter.sampleKey} của chữ ${letter.uppercase} phải tồn tại trong chỉ mục kho âm`);
 
       // Quy chuẩn phát âm theo Âm:
       if (letter.type === 'consonant') {
-        assert.ok(letter.spriteKey.startsWith('am_dau__'), `Phụ âm ${letter.uppercase} phải trỏ vào am_dau__* để phát âm bờ, cờ, dờ... (thực tế: ${letter.spriteKey})`);
+        assert.ok(letter.sampleKey.startsWith('am_dau__'), `Phụ âm ${letter.uppercase} phải trỏ vào am_dau__* để phát âm bờ, cờ, dờ... (thực tế: ${letter.sampleKey})`);
         assert.ok(letter.soundLabel.endsWith('ờ') || letter.soundLabel === 'quờ' || letter.soundLabel === 'ca', `Nhãn âm của phụ âm ${letter.uppercase} phải là âm ("bờ", "cờ"...) hoặc tên chữ "ca", thực tế: ${letter.soundLabel}`);
       } else {
-        assert.ok(letter.spriteKey.startsWith('van__'), `Nguyên âm ${letter.uppercase} phải trỏ vào van__* (thực tế: ${letter.spriteKey})`);
+        assert.ok(letter.sampleKey.startsWith('van__'), `Nguyên âm ${letter.uppercase} phải trỏ vào van__* (thực tế: ${letter.sampleKey})`);
       }
     }
   });
@@ -65,12 +71,11 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     for (const comp of COMPOUND_CONSONANTS) {
       assert.ok(expectedCompounds.includes(comp.consonant), `Phụ âm ghép ${comp.consonant} không nằm trong danh sách SGK chuẩn`);
       assert.ok(comp.soundLabel, `Phụ âm ghép ${comp.consonant} phải có soundLabel`);
-      assert.ok(comp.spriteKey, `Phụ âm ghép ${comp.consonant} phải có spriteKey`);
-      assert.ok(comp.spriteKey.startsWith('am_dau__'), `Phụ âm ghép ${comp.consonant} phải dùng am_dau__*`);
+      assert.ok(comp.sampleKey, `Phụ âm ghép ${comp.consonant} phải có sampleKey`);
+      assert.ok(comp.sampleKey.startsWith('am_dau__'), `Phụ âm ghép ${comp.consonant} phải dùng am_dau__*`);
       
-      const seg = audioMap[comp.spriteKey];
-      assert.ok(seg, `Sprite key ${comp.spriteKey} của phụ âm ghép ${comp.consonant} phải tồn tại trong audio-map.json`);
-      assert.ok(seg.duration >= 0.25, `Sprite key ${comp.spriteKey} phải có duration >= 0.25s (thực tế: ${seg.duration}s)`);
+      const seg = audioMap[comp.sampleKey];
+      assert.ok(seg, `Sprite key ${comp.sampleKey} của phụ âm ghép ${comp.consonant} phải tồn tại trong chỉ mục kho âm`);
     }
 
     // Kiểm tra đặc biệt: "gh" và "g" cùng phát âm là "gờ", "ngh" và "ng" cùng phát âm là "ngờ"
@@ -83,9 +88,9 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.equal(nghComp.soundLabel, 'ngờ', 'Âm ghép "ngh" phải phát âm là "ngờ"');
   });
 
-  await t.test('4. RIME_CATEGORIES chia theo 4 họ vần và 100% vần trỏ vào audio-map.json', () => {
+  await t.test('4. RIME_CATEGORIES chia theo 4 họ vần và 100% vần trỏ vào chỉ mục kho âm hoặc pending-rimes.json', () => {
     assert.equal(RIME_CATEGORIES.length, 4, `Phải có đúng 4 nhóm vần, thực tế: ${RIME_CATEGORIES.length}`);
-    
+
     let totalRimes = 0;
     for (const group of RIME_CATEGORIES) {
       assert.ok(group.id, 'Nhóm vần phải có id');
@@ -96,41 +101,54 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
       for (const rimeItem of group.rimes) {
         totalRimes++;
         assert.ok(rimeItem.rime, 'Mục vần phải có rime');
-        assert.ok(rimeItem.spriteKey, `Vần ${rimeItem.rime} phải có spriteKey`);
-        assert.ok(audioMap[rimeItem.spriteKey], `Sprite key ${rimeItem.spriteKey} của vần ${rimeItem.rime} phải tồn tại trong audio-map.json`);
+        assert.ok(rimeItem.sampleKey, `Vần ${rimeItem.rime} phải có sampleKey`);
+        if (PENDING_COMPONENT_KEYS.has(rimeItem.sampleKey)) {
+          assert.ok(pendingKeys.has(rimeItem.sampleKey), `Vần pending ${rimeItem.sampleKey} phải được ghi nhận trong pending-rimes.json`);
+          assert.equal(audioMap[rimeItem.sampleKey], undefined, `Vần pending ${rimeItem.sampleKey} không được có trong chỉ mục kho âm`);
+        } else {
+          assert.ok(audioMap[rimeItem.sampleKey], `Sprite key ${rimeItem.sampleKey} của vần ${rimeItem.rime} phải tồn tại trong chỉ mục kho âm`);
+        }
 
         // Kiểm tra công thức đánh vần bóc tách (spellingSteps)
         assert.ok(Array.isArray(rimeItem.spellingSteps), `Vần ${rimeItem.rime} phải có spellingSteps dạng mảng`);
         assert.ok(rimeItem.spellingSteps.length >= 1, `Vần ${rimeItem.rime} spellingSteps phải có ít nhất 1 bước`);
-        
+
         for (const stepKey of rimeItem.spellingSteps) {
-          assert.ok(audioMap[stepKey], `Bước ghép ${stepKey} trong công thức của vần ${rimeItem.rime} phải tồn tại trong audio-map.json`);
+          if (PENDING_COMPONENT_KEYS.has(stepKey)) {
+            assert.ok(pendingKeys.has(stepKey), `Bước ghép pending ${stepKey} phải được ghi nhận trong pending-rimes.json`);
+          } else {
+            assert.ok(audioMap[stepKey], `Bước ghép ${stepKey} trong công thức của vần ${rimeItem.rime} phải tồn tại trong chỉ mục kho âm`);
+          }
         }
       }
     }
     assert.ok(totalRimes >= 100, `Tổng số vần hỗ trợ phải >= 100 vần (thực tế: ${totalRimes})`);
   });
 
-  await t.test('5. Khay Ghép Vần (Sound Blending): blendSoundWithPhonics tạo chuỗi âm thanh chính xác', () => {
+  await t.test('5. Khay Ghép Vần (Sound Blending): blendSoundWithPhonics tra thành phần và tiếng ghép trong một chỉ mục', () => {
     // Thử ghép "b" + "an" -> "ban"
     const blend1 = blendSoundWithPhonics('b', 'an');
     assert.ok(blend1, 'Phải tạo được kết quả ghép vần');
     assert.equal(blend1.blendedWord, 'ban');
-    assert.deepEqual(blend1.audioSteps, ['am_dau__b', 'van__an', 'tu__ban_ngang']);
-    assert.ok(audioMap[blend1.blendedWordKey], `Sprite key ${blend1.blendedWordKey} của từ ghép phải tồn tại trong audio-map.json`);
+    assert.ok(audioMap[blend1.audioSteps[0]], 'Âm đầu am_dau__b phải có trong chỉ mục kho âm');
+    assert.ok(audioMap[blend1.audioSteps[1]], 'Vần van__an phải có trong chỉ mục kho âm');
+    assert.ok(resolveSyllableEntry(blend1.blendedWord, syllablesIndex.syllables), 'Tiếng ghép "ban" phải có trong 44.1kHz packs');
 
     // Thử ghép "c" + "a" -> "ca"
     const blend2 = blendSoundWithPhonics('c', 'a');
     assert.equal(blend2.blendedWord, 'ca');
-    assert.deepEqual(blend2.audioSteps, ['am_dau__c', 'van__a', 'tu__ca']);
+    assert.ok(audioMap[blend2.audioSteps[0]], 'Âm đầu am_dau__c phải có trong chỉ mục kho âm');
+    assert.ok(audioMap[blend2.audioSteps[1]], 'Vần van__a phải có trong chỉ mục kho âm');
+    assert.ok(resolveSyllableEntry(blend2.blendedWord, syllablesIndex.syllables), 'Tiếng ghép "ca" phải có trong 44.1kHz packs');
 
-    // Thử ghép trường hợp từ chưa có sẵn trong master sprite (vẫn có đủ 3 bước để phát âm tiếng ghép)
+    // Thử ghép trường hợp dùng tiếng ghép thô (cang)
     const blendUnknown = blendSoundWithPhonics('c', 'ang');
     assert.equal(blendUnknown.blendedWord, 'cang');
     assert.deepEqual(blendUnknown.audioSteps, ['am_dau__c', 'van__ang', 'cang']);
+    assert.ok(resolveSyllableEntry('cang', syllablesIndex.syllables), 'Tiếng ghép "cang" phải có trong 44.1kHz packs');
   });
 
-  await t.test('6. Kiểm tra các bộ ghép âm mẫu (Presets) giải quyết 100% audio hợp lệ', () => {
+  await t.test('6. Kiểm tra các bộ ghép âm mẫu (Presets) giải quyết 100% thành phần và tiếng ghép', () => {
     const samples = [
       { c: 'b', r: 'an' },
       { c: 'c', r: 'a' },
@@ -145,9 +163,9 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     for (const sample of samples) {
       const res = blendSoundWithPhonics(sample.c, sample.r);
       assert.ok(res.blendedWord, `Phải tạo được từ ghép cho ${sample.c} + ${sample.r}`);
-      for (const step of res.audioSteps) {
-        assert.ok(audioMap[step], `Step "${step}" trong mẫu ${sample.c}+${sample.r} phải tồn tại trong audio-map.json`);
-      }
+      assert.ok(audioMap[res.audioSteps[0]], `Âm đầu "${res.audioSteps[0]}" phải có trong chỉ mục kho âm`);
+      assert.ok(audioMap[res.audioSteps[1]], `Vần "${res.audioSteps[1]}" phải có trong chỉ mục kho âm`);
+      assert.ok(resolveSyllableEntry(res.blendedWord, syllablesIndex.syllables), `Tiếng ghép "${res.blendedWord}" phải có trong 44.1kHz packs`);
     }
   });
 
@@ -171,6 +189,14 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.ok(!pageCode.includes("'vowel'"), 'AlphabetLearningPage không được chứa filter vowel');
     assert.ok(!pageCode.includes("'consonant'"), 'AlphabetLearningPage không được chứa filter consonant');
     assert.ok(!pageCode.includes('/{comp.soundLabel}/'), 'AlphabetLearningPage không được chứa phiên âm /{comp.soundLabel}/');
+
+    const rimeCardCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'alphabet', 'RimeCard.tsx'), 'utf-8');
+    assert.ok(rimeCardCode.includes('PENDING_COMPONENT_KEYS'), 'RimeCard phải kiểm tra PENDING_COMPONENT_KEYS');
+    assert.ok(rimeCardCode.includes('Chờ bổ sung âm thanh'), 'RimeCard phải hiển thị nhãn "Chờ bổ sung âm thanh" cho vần pending');
+
+    const trayCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'alphabet', 'SoundBlendingTray.tsx'), 'utf-8');
+    assert.ok(trayCode.includes('PENDING_COMPONENT_KEYS'), 'SoundBlendingTray phải kiểm tra PENDING_COMPONENT_KEYS');
+    assert.ok(trayCode.includes('Chờ bổ sung âm thanh'), 'SoundBlendingTray phải hiển thị cảnh báo "Chờ bổ sung âm thanh"');
   });
 
   await t.test('9. Chữ "k" phát âm chuẩn "ca" (tên chữ cái ca), không đọc là "câu" hay "cờ"', () => {
@@ -178,9 +204,8 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.ok(kLetter, 'Phải có chữ "k" trong ALPHABET_LETTERS');
     assert.equal(kLetter.soundLabel, 'ca', 'Chữ "k" phải có soundLabel là "ca"');
     
-    const kSeg = audioMap[kLetter.spriteKey];
-    assert.ok(kSeg, 'Sprite key của "k" phải tồn tại trong audio-map');
-    assert.ok(kSeg.duration >= 0.25, `Thời lượng của âm "k" (${kSeg.duration}s) phải >= 0.25s`);
+    const kSeg = audioMap[kLetter.sampleKey];
+    assert.ok(kSeg, 'Sprite key của "k" phải tồn tại trong chỉ mục');
 
     const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'raw-audio', 'manifest.json'), 'utf-8'));
     const kManifest = manifest.find(m => m.key === 'am_dau__k');
@@ -193,19 +218,15 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     const oHatLetter = ALPHABET_LETTERS.find(l => l.letter === 'ô');
     assert.ok(oLetter && oHatLetter, 'Phải có cả chữ "o" và "ô"');
 
-    const oSeg = audioMap[oLetter.spriteKey];
-    const oHatSeg = audioMap[oHatLetter.spriteKey];
-    assert.ok(oSeg && oHatSeg, 'Cả "o" và "ô" đều phải có toạ độ trong audio-map');
+    const oSeg = audioMap[oLetter.sampleKey];
+    const oHatSeg = audioMap[oHatLetter.sampleKey];
+    assert.ok(oSeg && oHatSeg, 'Cả "o" và "ô" đều phải có toạ độ trong chỉ mục');
 
-    // Kiểm tra hai tệp âm thanh trong raw-audio phải khác nhau về kích thước và nội dung
-    const oFile = path.join(rootDir, 'raw-audio', 'van__o.mp3');
-    const oHatFile = path.join(rootDir, 'raw-audio', 'van__o_hat.mp3');
-    assert.ok(fs.existsSync(oFile), 'van__o.mp3 phải tồn tại');
-    assert.ok(fs.existsSync(oHatFile), 'van__o_hat.mp3 phải tồn tại');
-
-    const oBuf = fs.readFileSync(oFile);
-    const oHatBuf = fs.readFileSync(oHatFile);
-    assert.notEqual(oBuf.length, oHatBuf.length, 'Kích thước tệp âm thanh "o" và "ô" phải khác biệt');
+    const readSample = ({ p, o, l }) => {
+      const bytes = fs.readFileSync(path.join(rootDir, 'public', syllablesIndex.packs[p].url));
+      return bytes.subarray(o, o + l);
+    };
+    assert.notDeepEqual(readSample(oSeg), readSample(oHatSeg), 'Hai mẫu trong kho cần có dữ liệu khác nhau');
   });
 
   await t.test('11. blendSoundWithPhonics phải luôn có đủ 3 bước âm thanh [âm đầu, vần, tiếng ghép]', () => {
@@ -217,7 +238,7 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     const blendCa = blendSoundWithPhonics('c', 'a');
     assert.equal(blendCa.blendedWord, 'ca');
     assert.equal(blendCa.audioSteps.length, 3);
-    assert.deepEqual(blendCa.audioSteps, ['am_dau__c', 'van__a', 'tu__ca']);
+    assert.deepEqual(blendCa.audioSteps, ['am_dau__c', 'van__a', 'ca']);
   });
 });
 

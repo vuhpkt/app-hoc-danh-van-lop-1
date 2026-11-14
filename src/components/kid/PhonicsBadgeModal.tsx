@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { X, Volume2, Play, Info } from 'lucide-react';
 import { Token } from '../../types/index.ts';
-import { spriteManager } from '../../core/audio/SpriteManager.ts';
-import { AudioSpritePlayer } from '../../core/audio/AudioSpritePlayer.ts';
+import { componentKey } from '../../core/audio/AudioLibrary.ts';
+import { LessonPlayer } from '../../core/audio/LessonPlayer.ts';
 import { audioManager } from '../../core/audio/AudioManager.ts';
+import { PENDING_COMPONENT_KEYS } from '../../core/audio/pendingKeys.ts';
 
 interface PhonicsBadgeModalProps {
   token: Token | null;
@@ -15,41 +16,45 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
   const [activeStepIdx, setActiveStepIdx] = useState<number>(-1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
+  const [audioError, setAudioError] = useState(false);
+
   if (!token || !token.phonics) return null;
 
   const phonics = token.phonics;
 
-  // Phát toàn bộ chuỗi đánh vần của từ
-  const handlePlaySpelling = () => {
-    if (isPlaying) return;
-    setIsPlaying(true);
-    setActiveStepIdx(0);
-    audioManager.playClickSound();
+  const reportAudioError = () => setAudioError(true);
+  const reset = () => {
+    setIsPlaying(false);
+    setActiveStepIdx(-1);
+    setAudioError(false);
+  };
 
-    AudioSpritePlayer.playSpellingSequence(
-      phonics,
-      speed,
-      (idx) => {
-        setActiveStepIdx(idx);
-      },
+  const handlePlaySpelling = () => {
+    setIsPlaying(true);
+    setAudioError(false);
+    audioManager.playClickSound();
+    LessonPlayer.playLesson([{ text: phonics.clean, breakdown: phonics }], true, speed,
+      (_word, step) => setActiveStepIdx(step),
       () => {
         setActiveStepIdx(-1);
         setIsPlaying(false);
         audioManager.playSuccessChime();
-      }
+      },
+      reportAudioError,
     );
   };
 
-  // Phát đọc trơn từ
-  const handlePlayFluent = () => {
+  const handlePlaySingleSegment = (segment: string, component = true) => {
+    reset();
     audioManager.playClickSound();
-    AudioSpritePlayer.playFluentWord(phonics, speed);
+    LessonPlayer.playSample(segment, speed, { component }, undefined, reportAudioError);
   };
 
-  // Phát từng mẩu âm riêng rẽ khi bé chạm vào huy hiệu
-  const handlePlaySingleSegment = (segment: string) => {
+  const handlePlayFluent = () => handlePlaySingleSegment(phonics.clean, false);
+  const handlePlayFormulaStep = (step: number) => {
+    reset();
     audioManager.playClickSound();
-    spriteManager.playAudioSegment(segment, speed);
+    LessonPlayer.playSingleStep(phonics, step, speed, undefined, reportAudioError);
   };
 
   return (
@@ -85,7 +90,9 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
           {/* Huy hiệu Âm đầu (Xanh pastel) */}
           <button
             type="button"
-            onClick={() => handlePlaySingleSegment(phonics.initialConsonant || phonics.clean)}
+            onClick={() =>
+              handlePlaySingleSegment(phonics.initialConsonant || phonics.clean, Boolean(phonics.initialConsonant))
+            }
             className="flex flex-col items-center justify-center p-3 rounded-2xl bg-sky-50/80 hover:bg-sky-100/80 border border-sky-200 text-sky-950 transition-all cursor-pointer active:scale-95 group shadow-2xs"
           >
             <span className="text-[10px] font-bold text-sky-600 uppercase tracking-wider">
@@ -98,19 +105,37 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
           </button>
 
           {/* Huy hiệu Vần (Vàng mơ pastel) */}
-          <button
-            type="button"
-            onClick={() => handlePlaySingleSegment(phonics.rime)}
-            className="flex flex-col items-center justify-center p-3 rounded-2xl bg-amber-50/80 hover:bg-amber-100/80 border border-amber-200 text-amber-950 transition-all cursor-pointer active:scale-95 group shadow-2xs"
-          >
-            <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">
-              Vần
-            </span>
-            <span className="text-2xl font-black mt-0.5 group-hover:scale-105 transition-transform">
-              {phonics.rime}
-            </span>
-            <Volume2 className="w-3.5 h-3.5 text-amber-500 mt-0.5 opacity-60 group-hover:opacity-100" />
-          </button>
+          {(() => {
+            const rimeKey = componentKey(phonics.rime);
+            const isRimePending = Boolean(rimeKey && PENDING_COMPONENT_KEYS.has(rimeKey));
+            return (
+              <button
+                type="button"
+                disabled={isRimePending}
+                title={isRimePending ? 'Chờ bổ sung âm thanh' : undefined}
+                onClick={() => handlePlaySingleSegment(phonics.rime)}
+                className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-all group shadow-2xs ${
+                  isRimePending
+                    ? 'bg-amber-50/40 border-amber-200/70 text-amber-800/75 cursor-not-allowed opacity-75'
+                    : 'bg-amber-50/80 hover:bg-amber-100/80 border-amber-200 text-amber-950 cursor-pointer active:scale-95'
+                }`}
+              >
+                <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">
+                  Vần
+                </span>
+                <span className="text-2xl font-black mt-0.5 group-hover:scale-105 transition-transform">
+                  {phonics.rime}
+                </span>
+                {isRimePending ? (
+                  <span className="text-[9px] font-bold text-amber-700 mt-0.5 leading-tight">
+                    Chờ bổ sung âm thanh
+                  </span>
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-amber-500 mt-0.5 opacity-60 group-hover:opacity-100" />
+                )}
+              </button>
+            );
+          })()}
 
           {/* Huy hiệu Dấu thanh (Hồng phấn pastel) */}
           <button
@@ -142,18 +167,27 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
           <div className="flex flex-wrap items-center gap-1.5">
             {phonics.spellingFormula.map((step, idx) => {
               const isCurrent = activeStepIdx === idx;
+              const resolvedKey = componentKey(step);
+              const isPending = Boolean(resolvedKey && PENDING_COMPONENT_KEYS.has(resolvedKey));
               return (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => handlePlaySingleSegment(step)}
-                  className={`px-3 py-1.5 rounded-xl font-black text-sm transition-all cursor-pointer ${
-                    isCurrent
-                      ? 'bg-amber-400 text-stone-950 scale-105 shadow-2xs ring-2 ring-amber-300'
-                      : 'bg-white text-stone-800 border border-stone-200 hover:border-amber-300 hover:bg-amber-50/50'
+                  disabled={isPending}
+                  title={isPending ? 'Chờ bổ sung âm thanh' : undefined}
+                  onClick={() => handlePlayFormulaStep(idx)}
+                  className={`px-3 py-1.5 rounded-xl font-black text-sm transition-all ${
+                    isPending
+                      ? 'bg-amber-50 text-amber-700 border border-amber-200 cursor-not-allowed opacity-80'
+                      : isCurrent
+                      ? 'cursor-pointer bg-amber-400 text-stone-950 scale-105 shadow-2xs ring-2 ring-amber-300'
+                      : 'cursor-pointer bg-white text-stone-800 border border-stone-200 hover:border-amber-300 hover:bg-amber-50/50'
                   }`}
                 >
-                  {step}
+                  <span>{step}</span>
+                  {isPending && (
+                    <span className="ml-1 text-[10px] font-bold text-amber-700">(Chờ bổ sung âm thanh)</span>
+                  )}
                 </button>
               );
             })}
@@ -167,6 +201,8 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
             <p className="leading-relaxed font-medium text-[11px]">{phonics.ruleDescription}</p>
           </div>
         )}
+
+        {audioError && <p role="status" className="text-sm text-rose-700">Không mở được mẫu âm. Hãy thử lại.</p>}
 
         {/* 2 NÚT HÀNH ĐỘNG PHÁT ÂM */}
         <div className="grid grid-cols-2 gap-2.5 pt-1">

@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { INDEX_PATH } from '../src/core/audio/generatedPackManifest.ts';
+import { resolveLearningSample } from '../src/core/audio/AudioLibrary.ts';
+import { LessonPlayer } from '../src/core/audio/LessonPlayer.ts';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseVietnamesePhonics } from '../src/core/parser/vietnamesePhonics.ts';
@@ -87,22 +91,6 @@ describe('Phonics 5-Step Formula Verification (SGK Kết Nối Tri Thức)', () 
     assert.equal(em.spellingFormulaText, 'em (đọc trơn)');
   });
 
-  it('7. Mọi bước trong công thức của từ "lớp" đều giải mã thành công sprite key hợp lệ trong Master Sprite', async () => {
-    const fs = await import('node:fs');
-    const { SpriteManager } = await import('../src/core/audio/SpriteManager.ts');
-    const sm = SpriteManager.getInstance();
-    const audioMap = JSON.parse(fs.readFileSync('public/audio/audio-map.json', 'utf-8'));
-
-    const result = parseVietnamesePhonics('lớp');
-    assert.deepEqual(result.spellingFormula, ['l', 'ơp', 'lơp', 'sắc', 'lớp']);
-
-    for (const step of result.spellingFormula) {
-      const key = sm.resolveSpriteKey(step);
-      assert.ok(key, `Step "${step}" phải giải mã được sprite key`);
-      assert.ok(audioMap[key], `Sprite key "${key}" cho step "${step}" phải có toạ độ trong audio-map.json`);
-    }
-  });
-
   it('8. Âm tiết bắt đầu bằng "gi" đi với nguyên âm đôi "iê" phân rã đúng vần "iê..." (giết, giếc, giền, giếng)', () => {
     const giet = parseVietnamesePhonics('giết');
     assert.equal(giet.initialConsonant, 'gi');
@@ -125,11 +113,17 @@ describe('Phonics 5-Step Formula Verification (SGK Kết Nối Tri Thức)', () 
     assert.deepEqual(gieng.spellingFormula, ['gi', 'iêng', 'giêng', 'sắc', 'giếng']);
   });
 
-  it('9. Từ "học": bước đệm "hoc" phải giải mã ra "tu__hoc_sac" (phát âm là "hóc"), từ đọc "học" giải mã ra "tu__hoc"', async () => {
-    const { SpriteManager } = await import('../src/core/audio/SpriteManager.ts');
-    const sm = SpriteManager.getInstance();
-    assert.equal(sm.resolveSpriteKey('hoc'), 'tu__hoc_sac', 'Bước đệm "hoc" phải phát âm là "hóc" (tu__hoc_sac)');
-    assert.equal(sm.resolveSpriteKey('học'), 'tu__hoc', 'Từ hoàn chỉnh "học" phải phát âm là "học" (tu__hoc)');
+  it('uses the same index for all five steps of trường, học and lớp', () => {
+    const index = JSON.parse(readFileSync(new URL(`../public/${INDEX_PATH}`, import.meta.url), 'utf8'));
+    const expected = [
+      ['trường', ['trờ', 'ương', 'trương', 'huyền', 'trường']],
+      ['học', ['hờ', 'óc', 'hóc', 'nặng', 'học']],
+      ['lớp', ['lờ', 'ớp', 'lớp', 'sắc', 'lớp']],
+    ];
+    for (const [word, keys] of expected) {
+      const phonics = parseVietnamesePhonics(word);
+      const actual = LessonPlayer.stepsForWord(phonics).map(step => resolveLearningSample(index, step.label, step.options)?.key);
+      assert.deepEqual(actual, keys);
+    }
   });
 });
-
