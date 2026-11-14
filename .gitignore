@@ -38,3 +38,7 @@ scripts/test_*.js
 # User raw audio uploads
 *.mp3_HTS.mp3
 
+# VietSyllables raw dataset & generated binary packs (distributed via Release/CDN)
+vietsyllables-audio/
+public/audio/packs/
+public/audio/syllables-index.*.json
