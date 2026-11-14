@@ -1,5 +1,7 @@
 # Kiến Trúc Hệ Thống (System Architecture Guide)
 
+> Tài liệu lưu lại kiến trúc trước khi hợp nhất kho âm. Xem [luồng kỹ thuật đang dùng](../README.md#luồng-kỹ-thuật).
+
 Tài liệu này cung cấp bức tranh toàn cảnh về kiến trúc kỹ thuật của **App Học Đánh Vần Tiếng Việt Lớp 1**, phục vụ cho các kỹ sư mới hoặc khi bạn quay lại bảo trì/mở rộng dự án sau 6 tháng.
 
 > [!NOTE]

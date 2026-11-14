@@ -1,5 +1,7 @@
 # Cẩm Nang Kỹ Thuật Âm Thanh (Audio Engineering Guide)
 
+> Tài liệu lịch sử về Sprite và TTS. Xem [kho âm đang dùng](../README.md#luồng-kỹ-thuật).
+
 Tài liệu này là hướng dẫn thực hành chi tiết dành cho kỹ sư muốn bổ sung từ vựng mới, điều chỉnh âm học, xử lý các từ phát âm bị nhanh/gấp, và đóng gói lại kho Master Audio Sprite.
 
 ---

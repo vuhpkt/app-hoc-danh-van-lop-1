@@ -1,273 +1,102 @@
-# Implementation Plan: Tái Cấu Trúc & Tối Ưu Âm Thanh Học Đánh Vần Lớp 1
+# Implementation Plan: Thay Thế Toàn Bộ Âm Thanh Sang Bộ `vietsyllables.com` (Phase A + Phase B)
 
-> **Căn cứ đặc tả:** [SPEC.md (v2.0.0)](file:///d:/Workspace/web_apps/app_hoc_danh_van/SPEC.md)  
-> **Nhiệm vụ chi tiết:** [tasks/todo.md](file:///d:/Workspace/web_apps/app_hoc_danh_van/tasks/todo.md)  
-> **Thứ tự ưu tiên chỉ đạo:**  
-> 1. **Bước 1:** Tái cấu trúc nền tảng & dọn dẹp mã nguồn thừa.  
-> 2. **Bước 2:** Triển khai xử lý âm thanh tự nhiên (DSP + Zalo TTS) để **người dùng thẩm âm và kiểm tra ngay**.  
-> 3. **Bước 3 trở đi:** Sau khi người dùng duyệt âm thanh mới triển khai Tokenizer thơ, giao diện bé học và modal phụ huynh.
+> Bản đang xem xét là [kế hoạch đơn giản hóa sau phản biện](#kế-hoạch-đơn-giản-hóa-toàn-bộ-mã-nguồn). Các mục Phase A/B bên dưới ghi lại quá trình chuyển đổi trước đây.
+
+> **Nhiệm vụ chi tiết:** [tasks/todo.md](file:///d:/Workspace/web_apps/app_hoc_danh_van/tasks/todo.md)<br>
+> **Đặc tả Preload Offline:** [docs/ideas/offline-audio-preload.md](file:///d:/Workspace/web_apps/app_hoc_danh_van/docs/ideas/offline-audio-preload.md)<br>
+> **Nguồn âm thanh mới:** `vietsyllables-audio/vb_northern_hn_female_nh/` (12.086 file `.mp3`, **76.593.953 bytes** = 73.05 MiB / 76.59 MB, 44.1kHz mono 56kbps)<br>
+> **Đã qua 2 vòng phản biện chéo (`/doubt-driven-development` + Codex CLI `gpt-6.1-sol`):** Vòng 1 (16 findings) & Vòng 2 (11 findings) đã được đối soát và tích hợp.
 
 ---
 
 ## 1. Overview (Tổng Quan Mục Tiêu)
 
-Dự án phát triển ứng dụng web/PWA học đánh vần chuẩn SGK Lớp 1 (*Kết Nối Tri Thức*) phục vụ việc học hàng ngày của con/cháu trong gia đình. Kế hoạch này tập trung giải quyết triệt để vấn đề âm thanh đọc từng từ bị khô cứng, loại bỏ mã nguồn thừa, tách interface Service Layer sẵn sàng cắm Backend Server trong tương lai, và cung cấp ngay công cụ thẩm âm để người dùng nghe và duyệt chất lượng trước khi hoàn thiện các phần còn lại.
+Chuyển đổi toàn bộ hệ thống âm thanh của ứng dụng Học Đánh Vần Tiếng Việt Lớp 1 từ bộ mẫu Zalo TTS cũ (`raw-audio/`, 282 mục) sang bộ âm thanh giọng đọc từ `vietsyllables.com` (`vb_northern_hn_female_nh`, 12.086 âm tiết), giữ nguyên chất lượng MP3 gốc và hỗ trợ tải trọn gói offline trước khi vào app.
 
 ---
 
-## 2. Architecture Decisions (Quyết Định Kiến Trúc Cốt Lõi)
+## 2. Architecture Decisions (Đã Hiệu Chỉnh Qua 2 Vòng Phản Biện)
 
-1. **Service Layer Contracts (`IAudioStorage`, `ITtsService`):**
-   - *Quyết định:* Trừu tượng hóa lưu trữ audio cache và dịch vụ tổng hợp TTS thành interfaces TypeScript độc lập.
-   - *Lý do:* Hiện tại ứng dụng chạy 100% Client-side (IndexedDB + Client Zalo) không cần server phức tạp. Trong tương lai khi cần cài đặt Backend Server (Node.js/Python), chỉ cần cắm adapter API mà không cần sửa một dòng code nào trên UI.
-2. **Thuật toán DSP Mềm Mại (Gentle Audio DSP Pipeline):**
-   - *Quyết định:* Mở rộng `preRollSec` lên 25ms (thay vì 10ms) và `reverbTailSec` lên 80ms (thay vì 50ms); giảm `maxGainBoost` từ 6.0 xuống 2.5; tăng tốc độ TTS Zalo từ 0.8x lên 0.95x cho từ đơn lẻ.
-   - *Lý do:* Khắc phục triệt để lỗi "âm thanh đọc từng từ nghe rất cứng", giữ trọn vẹn phụ âm đầu (*th, kh, s, ch*) và độ ngân ấm tự nhiên của giọng nói con người.
-3. **Cơ chế Hủy Ngắt Âm Thanh Dứt Khoát (Clean Playback Cancellation):**
-   - *Quyết định:* Bổ sung cờ playback ID và xóa bỏ mọi timer `setTimeout` / hủy tiến trình tải Zalo ngầm khi người dùng bấm Dừng (Stop).
-   - *Lý do:* Loại bỏ hiện tượng bấm dừng rồi mà âm thanh vẫn tự ý nhảy sang đọc từ tiếp theo.
-4. **Tokenizer Đa Dòng (Multi-line Poem & Punctuation Tokenizer):**
-   - *Quyết định:* Viết lại `tokenizeVietnameseText` nhận diện 4 loại token: `syllable`, `punctuation`, `space`, `newline`.
-   - *Lý do:* Khắc phục lỗi nuốt dấu ngắt dòng `\n` khiến bài thơ 4 chữ, 5 chữ bị dồn thành văn xuôi và chữ bị dính dấu chấm.
-
----
-
-## 3. Dependency Graph & Task List
-
-```
-[Phase 1: Tái cấu trúc Nền tảng & Dọn dẹp Code thừa]
-(Xóa ControlBar.tsx, thiết lập Service Contracts IAudioStorage, ITtsService, dọn scripts)
-                         │
-                         ▼
-[Phase 2: Triển khai Xử lý Âm thanh DSP & Tinh chỉnh TTS]
-(AudioDspProcessor mềm mại, tốc độ Zalo 0.95x, ngắt Stop tức thì, test thẩm âm)
-                         │
-                         ▼
-      ★ CHECKPOINT: NGƯỜI DÙNG KIỂM TRA THẨM ÂM ★
-   (Người dùng nghe thử từ mới, xác nhận âm thanh đã hết khô cứng)
-                         │
-                         ▼
-[Phase 3: Nâng cấp Core Parser & Tokenizer Đa Dòng]
-(Tách từ, tách dấu câu, bảo toàn ngắt dòng bài thơ \n)
-                         │
-                         ▼
-[Phase 4: Giao Diện Bé Học & Modal Nạp Bài Phụ Huynh 2-in-1]
-(KidReaderBoard xuống dòng thơ, WordBubble tách dấu, ParentLessonModal dán chữ + OCR)
-                         │
-                         ▼
-[Phase 5: Kiểm thử Tổng hợp & Bàn giao]
-(Chạy 100% test suite, build production, hướng dẫn sử dụng)
-```
+1. **Nguồn Mastering, Fail-Fast & Sửa Lỗi `manifest.json` (Phase A):**
+   - Task A1 xóa bản Zalo cũ khỏi `raw-audio/` & `raw-audio-backup/`, sửa `van__u_horn_p` $\to$ `"ứp"` và `van__ui_horn_i` $\to$ `"ươi"`, nạp nguồn `vietsyllables` mới vào `raw-audio-backup/` (gồm `choè` $\to$ `tu__choe`, `ngang` $\to$ `thanh__ngang`, `á` $\to$ `van__a_breve`, `ớ` $\to$ `van__a_hat`, `yêu/yêm/yên/yêng` $\to$ `iêu/iêm/iên/iêng`, `yếp/yết/yếc` $\to$ `iếp/iết/iếc`).
+   - `master-audio-dataset.js` & `build-audio-sprite.js` bắt buộc **fail-fast (`process.exit(1)`)** nếu thiếu bất kỳ file nào trong `manifest.json` (tuyệt đối không đọc lại file cũ còn sót trong `raw-audio/`).
+2. **Hợp Đồng Runtime Cho Key Pending & Bước 3 Vần Khép Tắc (Phase A & B):**
+   - Xuất danh sách `PENDING_KEYS` (~13 vần thiếu thực tế như `iê`, `uô`, `ươ`, `ya`, `ưm`, `ưn`, `uên`, `eng`, `êng`, `éc`, `ếc`, `tu__lop_ngang`...) cho runtime.
+   - `LessonAudioSyncer.isWordAvailable()` bắt buộc kiểm tra **có byte/clip phát được thực sự** (`clipBuffers`/`audioMap`/`audio_packs`), không coi `resolveSpriteKey() !== null` là đã có âm thanh.
+   - Tách rõ **vai trò từng bước phát âm** (metadata step trong `generateSpellingFormula()` / `AudioSpritePlayer`): với bước 3 trung gian của từ vần tắc ngoài sprite (`đẹp` $\to$ `đep`) hoặc key thuộc `PENDING_KEYS`, **im lặng/chỉ highlight thẻ** (không gửi lên Zalo và **không** rơi xuống `playSyntheticTone()` beep 440Hz).
+3. **Đóng Gói 28 Chunked Packs, Build-Time Hash Discovery & CI/Deploy (Phase B):**
+   - Đặt tên pack thuần ASCII (`empty`, `dd`, `b`...) kèm hash/version (`public/audio/packs/v1/pack_<ascii>.<hash>.bin`, `public/audio/syllables-index.<hash>.json`).
+   - Script đóng gói tự sinh module `src/core/audio/generatedPackManifest.ts` chứa tên file index/packs có hash và tổng dung lượng chính xác (`totalBytes`, tính từ index thay vì hardcode `73.1 MB`) để `AudioBundleLoader` và Service Worker dùng chung 1 nguồn sự thật.
+   - **Phân phối packs khi `.gitignore` (Đã chốt):** Lưu 28 packs + `syllables-index.<hash>.json` trên **GitHub Release** (hoặc R2); `.github/workflows/deploy.yml` và script prebuild của Vercel tự tải packs vào `public/audio/packs/` trước `npm run build` để host same-origin. Fail build ngay nếu thiếu packs.
+4. **Offline App Shell PWA & Đồng Bộ Preload Gate (Phase B):**
+   - Cài `vite-plugin-pwa` precache App Shell (HTML/JS/CSS), `audio-map.json`, `sprite-main.mp3/.webm`, `syllables-index.<hash>.json` (chú ý cấu hình URL matching khớp `?v=${SPRITE_VERSION}` trong `SpriteManager.loadSprite()` hoặc bỏ `?v=` khi đã có PWA revision).
+   - **Preload Gate chỉ mở khóa khi ĐỒNG THỜI đạt:** (a) 100% 28 packs được verify `Content-Type` + `SHA-256` + `byteLength` và commit vào IndexedDB, **VÀ** (b) Service Worker sẵn sàng/activated (nếu SW lỗi vẫn báo rõ trên gate).
+5. **An Toàn IndexedDB Upgrade (`DB_VERSION = 2`), Thu Hồi Quota, RAM iPad & Cách 1 (Phase B):**
+   - Nâng `DB_VERSION = 2` để tạo object store `audio_packs`, xử lý `onblocked` & `db.onversionchange` (tránh treo gate khi mở nhiều tab), chờ `tx.oncomplete` (không dùng `memoryFallback`), báo rõ `QuotaExceededError`.
+   - **Thu hồi pack cũ trước khi tải version mới:** Xóa sạch các pack của `AUDIO_PACK_VERSION` cũ (và xóa `v_synced_v4_*` trong `audio_clips`) **trước** khi ghi thế hệ mới để máy chỉ còn ~80–100 MiB trống không bị kẹt lỗi hết dung lượng (`2 × 73 MiB`).
+   - **Áp dụng Cách 1 (Đã chốt):** Phase A tạm giữ `tu__*` trong `sprite-main` để Checkpoint A chạy đủ 4 bài SGK; sang Phase B, tách vai trò rõ ràng: **Master Sprite chỉ giữ âm đầu + vần + dấu thanh** cho đánh vần từng bước, còn **mọi tiếng hoàn chỉnh** (gồm cả ~92 từ SGK lẫn từ mới, kể cả khi `playFluentWord` / đọc câu) đều decode on-demand **MP3 gốc 44.1kHz** từ 28 packs vào `dynamicBuffers` có **LRU cap (~100 clips)**, chuẩn hóa dấu cũ $\leftrightarrow$ mới (`hòa` $\leftrightarrow$ `hoà`), phân biệt vần mở/tắc trong DSP.
 
 ---
 
-### Phase 1: Tái Cấu Trúc Nền Tảng & Dọn Dẹp Mã Nguồn (Refactoring)
-- [ ] **Task 1.1:** Định nghĩa `IAudioStorage` và `ITtsService` trong `src/types/index.ts`. Cập nhật `AudioCacheService.ts` và `ZaloTtsClient.ts` tuân theo contracts.
-- [ ] **Task 1.2:** Xóa bỏ component thừa `src/components/ControlBar.tsx` và dọn import thừa trong `src/pages/Playground.tsx`.
-- [ ] **Task 1.3:** Dọn dẹp các file `.wav` và `.js` thử nghiệm tạm trong `scripts/`.
+# Kế hoạch đơn giản hóa toàn bộ mã nguồn
 
-#### Checkpoint 1: Foundation Clean
-- [ ] `npm run build` (`tsc -b && vite build`) thành công 0 lỗi.
-- [ ] `npm test` pass 100% test suites hiện tại.
+Trạng thái **đã triển khai trong workspace**. Theo lựa chọn thử nghiệm mới, bản build dùng trực tiếp MP3 gốc trong 28 gói VietSyllables. 177 khóa đánh vần trỏ đến các tiếng trong kho. Xem kết quả cuối danh sách việc.
 
----
+## Mục tiêu và phạm vi
 
-### Phase 2: Triển Khai Xử Lý Âm Thanh DSP & Tinh Chỉnh TTS (Trọng tâm)
-- [x] **Task 2.1:** Cải tiến thuật toán cắt lọc DSP trong `src/core/audio/AudioDspProcessor.ts` (pre-roll 25ms, decay tail 80ms, giảm gain boost, làm mịn Cosine) và cập nhật unit test `test/audio_dsp_processor.test.js`.
-- [x] **Task 2.2:** Tinh chỉnh `src/core/audio/ZaloTtsClient.ts`: Đặt tốc độ mặc định `0.95x` (thay vì `0.8x`) cho từ đơn lẻ và hỗ trợ cấu hình proxy URL backend.
-- [x] **Task 2.3:** Tối ưu hóa dừng âm thanh tức thì trong `SpriteManager.ts` & `AudioSpritePlayer.ts` khi người dùng bấm Dừng (Stop), hủy bỏ timer và tiến trình ngầm.
-- [x] **Task 2.4:** Bố trí công cụ thẩm âm trực quan để người dùng nhập từ mới, bấm nghe thử đọc từng từ và đánh vần.
+Đơn giản hóa kiến trúc để có thể giải thích qua một luồng chính: người dùng chọn hoặc nhập bài, bộ ngữ âm tạo các bước, trình phát tra mẫu trong kho VietSyllables rồi báo vị trí cho giao diện. Rà cả mã giao diện, ngữ âm, phát âm, lưu trữ, script dữ liệu, cấu hình build, kiểm thử và tài liệu kỹ thuật.
 
-#### ★ CHECKPOINT 2: NGƯỜI DÙNG KIỂM TRA & DUYỆT CHẤT LƯỢNG ÂM THANH ★
-- [ ] Người dùng trực tiếp nghe thử phát âm từ mới trên loa thiết bị.
-- [ ] Xác nhận âm thanh tròn vành, tự nhiên, không còn cảm giác khô cứng.
-- [ ] Người dùng cho phép mới chuyển tiếp sang Phase 3.
+Giữ bài mẫu, nhập/dán và mở lại bài đã lưu, đọc trơn, đánh vần từng bước, tô sáng theo bài, dừng/đọc lại, tám mức tốc độ, bảng chữ cái, 11 âm ghép và khả năng học ngoại tuyến sau lần chuẩn bị đầu. Kiểm tra chức năng qua các điểm vào thực tế. Khay ghép vần và thẻ vần hiện có mã trong repo nhưng không có đường vào qua `App.tsx` và hai trang đang được render. Xác nhận mục đích trước khi dọn hai phần này. Nếu đây là tính năng nhóm đã cam kết cho bản thi, đưa việc khôi phục điểm vào thành hạng mục riêng để duyệt.
 
----
+Bỏ OCR trong trình duyệt và Zalo TTS, kể cả các nút, cấu hình và nhánh dự phòng phụ thuộc vào chúng. API lấy bài từ ảnh là bước sau khi có nguồn và hợp đồng dữ liệu. Luồng nhập văn bản chỉ cần giữ một cách nhận tiêu đề và văn bản để API sau này có thể dùng chung.
 
-### Phase 3: Nâng Cấp Core Parser & Tokenizer Đa Dòng
-- [x] **Task 3.1:** Bổ sung `type: 'syllable' | 'punctuation' | 'space' | 'newline'` cho `Token` trong `src/types/index.ts`.
-- [x] **Task 3.2:** Viết lại `tokenizeVietnameseText` trong `src/core/parser/vietnamesePhonics.ts` (tách từ, tách dấu câu, giữ nguyên ngắt dòng `\n`).
-- [x] **Task 3.3:** Viết unit test `test/tokenizer.test.js` kiểm tra bài thơ nhiều dòng và dấu câu phức tạp.
+## Kiến trúc đích
 
-#### Checkpoint 3: Parser & Tokenizer Validated [ĐÃ ĐẠT]
-- [x] `node --test test/tokenizer.test.js` pass 100%.
-
----
-
-### Phase 4: Giao Diện Bé Học & Modal Nạp Bài Phụ Huynh 2-in-1
-- [x] **Task 4.1:** Cập nhật `KidReaderBoard.tsx` & `WordBubble.tsx` hiển thị chuẩn theo từng dòng thơ và tách biệt dấu câu xám trang nhã.
-- [x] **Task 4.2:** Xây dựng `ParentLessonModal.tsx` gồm Tab 1 (Dán chữ trực tiếp + Bài mẫu SGK) và Tab 2 (Quét ảnh OCR/Camera), dẫn qua khung rà soát sửa nhanh `TextProofreader`.
-- [x] **Task 4.3:** Tích hợp modal vào `KidLearningPage.tsx` và tự động lưu bài học gần nhất vào `localStorage`.
-
-#### Checkpoint 4: UI & Parent Input Ready [ĐÃ ĐẠT]
-- [x] Bài thơ hiển thị xuống dòng từng câu ngay ngắn.
-- [x] Phụ huynh nạp bài dễ dàng qua cả dán chữ lẫn OCR.
-- [x] Tải lại trang web bài học vẫn được lưu nguyên vẹn.
-
----
-
-### Phase 5: Kiểm Thử Tổng Hợp & Đóng Gói Hoàn Thiện
-- [x] **Task 5.1:** Chạy toàn bộ test suite `npm test` đạt 100% pass (50/50 tests).
-- [x] **Task 5.2:** `npm run build` tạo thư mục `dist/` hoàn chỉnh 0 warning/lỗi.
-- [x] **Task 5.3:** Kiểm tra tương tác cảm ứng và responsive trên iPad/điện thoại.
-
-#### Checkpoint 5: Project Complete & Ready for Daily Use [ĐÃ ĐẠT]
-- [x] Tất cả tiêu chí trong SPEC-01 v2.0.0 được nghiệm thu đầy đủ.
-
----
-
-### Phase 12: Màn Hình Bảng Chữ Cái & Khay Ghép Vần Tương Tác (Montessori Phonics Lab)
-- [x] **Task 12.1: Xây dựng bộ dữ liệu ngữ âm chuẩn (`src/core/data/vietnameseAlphabet.ts`)**
-  - Khai báo 29 chữ cái tiếng Việt kèm nhãn phát âm theo Âm ("bờ", "cờ", "dờ"...) và sprite key tương ứng.
-  - Khai báo 11 phụ âm ghép (`ch`, `tr`, `ng`, `kh`...) và sprite key.
-  - Khai báo ~145 vần chia theo 4 họ vần kèm công thức đánh vần mẩu (`spellingSteps` trỏ vào sprite keys).
-- [x] **Task 12.2: Xây dựng các component thẻ chữ và thẻ vần (`LetterCard.tsx`, `RimeCard.tsx`)**
-  - Thiết kế thẻ gỗ nam châm xúc giác chuẩn Fitts ($\ge 56\text{px}$) trên nền giấy ngà ấm `#FAF8F5`.
-  - Nút kép trên thẻ vần: Đọc trơn và đánh vần mẩu bóc tách từng bước (*"a - ngờ - ang"*).
-- [x] **Task 12.3: Xây dựng Khay Ghép Vần Tương Tác (`SoundBlendingTray.tsx`)**
-  - Cho phép bé chọn 1 phụ âm đầu + 1 vần và bấm "Ghép Vần".
-  - Tự động phát chuỗi âm thanh ghép nối mượt mà từ Master Sprite (ví dụ: *"bờ - an - ban"*).
-- [x] **Task 12.4: Xây dựng trang `AlphabetLearningPage.tsx` & Tích hợp Header Navigation vào `App.tsx`**
-  - Quản lý 3 Tab: 29 Chữ cái | 11 Phụ âm ghép | Bảng vần & Khay ghép âm.
-  - Cập nhật Header Capsule Toggle trên `App.tsx`: [📖 Bài Đọc SGK] ⟷ [🔤 Bảng Chữ Cái & Âm] ⟷ [🧪 Lab].
-- [x] **Task 12.5: Viết bộ kiểm thử TDD tự động (`test/alphabet_board.test.js`) & Đóng gói hoàn thiện**
-  - Kiểm tra độ phủ 100% của chữ cái, phụ âm ghép và vần với Master Sprite (116/116 tests pass).
-  - Chạy `npm test` và `npm run build` đảm bảo 0 lỗi.
-
-#### Checkpoint 12: Bảng Chữ Cái & Khay Ghép Vần Hoàn Hảo [ĐÃ ĐẠT]
-- [x] 29 chữ cái phát âm chuẩn theo Âm ("bờ", "cờ", "dờ").
-- [x] 11 phụ âm ghép và ~145 vần phát âm tức thì < 15ms.
-- [x] Chuỗi đánh vần mẩu ("a - ngờ - ang") hoạt động trơn tru.
-- [x] 100% tests PASS, build production sạch sẽ.
-
-### Phase 13: Đại Tu Âm Học Phụ Âm & Tối Giản Bảng Chữ Cái (Montessori Phonics Fix)
-- [ ] **Task 13.1: Rà soát & Audit âm học toàn bộ 28 phụ âm đơn và ghép**
-  - Viết script `scripts/audit-consonant-acoustics.js` đo đạc thông số thời lượng và peak của 28 clip `am_dau__*`.
-  - Phát hiện các lỗi prompt sai (`am_dau__gh` bị gán `"ghờ"` đọc thành "gâu", `am_dau__ngh` bị gán `"nghờ"`).
-- [ ] **Task 13.2: Sửa âm thanh lỗi (am_dau__gh -> "gờ", am_dau__ngh -> "ngờ"), Master & Đóng gói Sprite v4.4.0**
-  - Đồng bộ âm chuẩn ngữ âm Lớp 1: `gh` phát âm "gờ", `ngh` phát âm "ngờ".
-  - Chạy `scripts/master-audio-dataset.js` chuẩn hóa peak $0.86 \pm 0.02$, thời lượng $\ge 300\text{ms}$.
-  - Đóng gói Master Sprite mới và nâng `SPRITE_VERSION = 'v4.4.0'` trong `SpriteManager.ts`.
-- [ ] **Task 13.3: Bỏ phân chia Nguyên âm / Phụ âm khỏi giao diện**
-  - Xóa badge "Nguyên âm" / "Phụ âm" trên `LetterCard.tsx`.
-  - Xóa 3 nút lọc "Tất cả", "Nguyên âm", "Phụ âm" trên `AlphabetLearningPage.tsx`.
-  - Đồng bộ 29 chữ cái về một giao diện thẻ ngà ấm `#FFFDF9` thống nhất.
-- [ ] **Task 13.4: Bỏ hoàn toàn các phiên âm gạch chéo (/{soundLabel}/)**
-  - Xóa `/{soundLabel}/` khỏi `LetterCard.tsx` và thẻ phụ âm ghép ở Tab 2.
-  - Thẻ chữ chỉ hiển thị mặt chữ to rõ (`A a`, `Ă ă`, `B b`...), icon loa chuyển động khi đang phát âm.
-- [ ] **Task 13.5: Cập nhật bộ kiểm thử TDD tự động (`test/alphabet_board.test.js`) & Build Production**
-  - Kiểm tra độ phủ, thời lượng âm học `gh`, `ngh` và giao diện tối giản.
-  - Chạy `npm test` và `npm run build` đạt 100% pass 0 lỗi.
-
-#### Checkpoint 13: Âm Học Chuẩn Xác & Giao Diện Tối Giản Hoàn Hảo [ĐÃ ĐẠT]
-- [x] 28 phụ âm phát âm chuẩn xác không tạp âm ngoại lai.
-- [x] Giao diện sạch sẽ, thân thiện với trẻ 5-6 tuổi.
-- [x] 100% tests PASS (119/119), build sạch sẽ.
-
----
-
-### Phase 14: Chuẩn Hóa Đánh Vần 5 Bước (l - ơp - lơp - sắc - lớp) & Sân Khấu Karaoke Ngữ Âm Giao Diện Bé Đọc
-
-#### Mục tiêu & Căn cứ:
-- Chuẩn hóa công thức đánh vần cho từ có thanh điệu thành chuỗi 5 bước: `[âm đầu] - [vần không dấu] - [tiếng thanh ngang] - [dấu thanh] - [tiếng hoàn chỉnh]`. Ví dụ từ "lớp" là `l - ơp - lơp - sắc - lớp`.
-- Xây dựng Sân khấu đánh vần phía TRÊN bảng bài đọc (`KidReaderBoard`) trong chế độ `spelling` (Phương án 1).
-- Hiển thị hiệu ứng Karaoke thời gian thực theo từng bước phát âm (`activeStepIndex`), bé chạm vào từng thẻ để nghe lại riêng từng mẩu âm.
-
-#### Danh sách công việc:
-- [x] **Task 14.1: Cập nhật Parser Ngữ Âm chuẩn hóa 5 bước cho mọi âm tiết có thanh**
-  - Cập nhật `generateSpellingFormula` trong `src/core/parser/vietnamesePhonics.ts`.
-  - Từ "lớp" trả về: `formula: ['l', 'ơp', 'lơp', 'sắc', 'lớp']`, `formulaText: 'l - ơp - lơp - sắc - lớp'`.
-  - Đồng bộ các từ khép tắc có thanh khác ("bắt", "học", "hát", "vịt", "sách") sang 5 bước.
-- [x] **Task 14.2: Tích hợp Audio Clips & Ánh xạ Sprite cho công thức 5 bước**
-  - Bổ sung `tu__lop.mp3` và `tu__lop_ngang.mp3` vào kho âm thanh.
-  - Cập nhật `TOKEN_TO_SPRITE_KEY_MAP` trong `SpriteManager.ts` cho các tiếng thanh ngang và từ mới.
-  - Nâng `SPRITE_VERSION = 'v4.6.0'` và đóng gói Master Audio Sprite.
-- [x] **Task 14.3: Xây dựng Component `PhonicsKaraokeStage.tsx`**
-  - Thẻ bài Montessori xúc giác lớn ($\ge 56\text{px}$), bố cục chuỗi phân rã ngữ âm.
-  - Karaoke Highlight: bừng sáng viền vàng hổ phách, scale-110, icon loa chuyển động nhịp nhàng theo `activeStepIndex`.
-  - Tương tác 1-chạm: Bé nhấn vào từng thẻ riêng biệt trên sân khấu để nghe lại âm thanh của riêng bước đó.
-- [x] **Task 14.4: Tích hợp Sân Khấu vào `KidLearningPage.tsx` Phía Trên Bảng Bài Đọc (Option 1)**
-  - Đặt Sân khấu phía trên `KidReaderBoard` trong chế độ `spelling`.
-  - Kết nối callbacks `onStepChange` từ `AudioSpritePlayer` với `activeSubStepIndex`.
-  - Tự động chuyển từ và đồng bộ nhịp điệu khi phát đọc toàn bài hoặc khi chạm vào từ.
-- [x] **Task 14.5: Kiểm thử Hồi quy Toàn diện & Đóng gói Production**
-  - Viết unit tests kiểm tra phân rã 5 bước và tương tác sân khấu Karaoke (`test/phonics_5step.test.js`, `test/phonics_karaoke_stage.test.js`).
-  - Chạy `npm test` (132/132 tests PASS 100%) và `npm run build` (0 lỗi TypeScript, 2.28s).
-
-#### Checkpoint 14: Đánh Vần 5 Bước Sư Phạm & Sân Khấu Karaoke Hoàn Hảo [ĐÃ HOÀN THÀNH XUẤT SẮC]
-- [x] Từ "lớp" và các từ có dấu thanh đánh vần chuẩn 5 bước `l - ơp - lơp - sắc - lớp`.
-- [x] Sân khấu hiển thị nổi bật phía trên bài đọc, Karaoke sáng từng bước đồng bộ giọng đọc.
-- [x] Toàn bộ test suite PASS (132/132 tests), build production sạch sẽ 0 lỗi.
-
----
-
-### Phase 15: Hệ Thống Tốc Độ Đọc 8 Mức Mượt Như YouTube (0.5x – 1.2x, WSOLA Chống Rè/Nổ & Đổi Tốc Độ Thời Gian Thực)
-
-#### 15.1. Overview (Tổng Quan Mục Tiêu)
-Nâng cấp toàn diện tính năng điều chỉnh tốc độ đọc từ 2 mức tĩnh (Rùa/Thỏ chỉ đổi khoảng nghỉ) lên **8 mức tốc độ chuẩn (`0.5x, 0.6x, 0.7x, 0.8x, 0.9x, 1.0x, 1.1x, 1.2x`, mặc định `1.0x`)** giống trình phát YouTube. Hệ thống tác động đồng thời lên cả **tốc độ phát âm của từng từ/mẩu âm** (giữ nguyên cao độ giọng cô giáo tự nhiên, không trầm/chóe, không nổ lụp bụp hay rè tiếng ở `0.5x–0.7x`) lẫn **khoảng nghỉ giữa các từ/âm**, đồng thời cho phép đổi tốc độ **trực tiếp (live)** ngay khi đang phát bài mà không làm ngắt quãng câu đọc.
-
-#### 15.2. Architecture Decisions (Quyết Định Kiến Trúc)
-1. **Nâng cấp thuật toán WSOLA Chuẩn Giọng Nói Thanh Điệu (Pitch-Period Aligned WSOLA 2.0):**
-   - *Nguyên nhân gây rè/nổ ở `0.5x–0.7x` hiện tại:* Cửa sổ `winSize = 20ms` và bán kính tìm kiếm `maxDelta = 5ms` nhỏ hơn 1 chu kỳ cơ bản $T_0$ của giọng nữ ở thanh trầm (`huyền`, `nặng`, `hỏi` có $f_0 \approx 110\text{–}150\text{Hz} \Rightarrow T_0 \approx 6.7\text{–}9.1\text{ms}$), gây lệch pha (comb-filtering / rè kim loại) khi kéo giãn $1.67\times - 2.0\times$ (`0.6x - 0.5x`). Ngoài ra, vùng im lặng/năng lượng thấp bị nhiễu làm nhảy vị trí ghép nối.
-   - *Giải pháp:* Mở rộng cửa sổ WSOLA lên **`32ms`** (`synHop = 16ms` đạt chuẩn Constant Overlap-Add $\text{Hann}_{50\%} \equiv 1.0$), bán kính tìm kiếm **`maxDelta = 12ms`** (bao phủ chu kỳ âm cơ bản xuống tới $83\text{Hz}$), chuẩn hóa tương quan chéo kép (Normalized Cross-Correlation trên cả `cand` và `ref` kèm ngưỡng năng lượng tĩnh tránh nhảy pha ở vùng lặng) và áp dụng lại cửa sổ làm mịn **Hann 10ms + 64-sample Zero-Clamp + Soft Limiter** sau khi co giãn.
-2. **Bảo vệ Phụ Âm Đầu & Hơi Thở Khi Co Giãn Thời Lượng (`stretchAudioBufferForSpeed`):**
-   - Chỉ co giãn phần lõi phát âm hoặc co giãn mượt với bảo toàn biên đầu/cuối, không nhân đôi phụ âm bật hơi (plosives) gây tiếng "lụp bụp", giữ nguyên 100% ở `speed = 1.0x` (zero-copy, 0ms CPU).
-3. **Bộ Nhớ Đệm AudioBuffer Theo Tốc Độ Có Giới Hạn RAM (Bounded LRU Speed Buffer Cache):**
-   - Lưu các `AudioBuffer` đã co giãn theo khóa `${key}@${speed.toFixed(1)}` với giới hạn tối đa **80 clips trong RAM** ($\sim 2.5\text{MB}$), tự động thu hồi clip cũ nhất (LRU eviction) khi vượt ngưỡng để tuyệt đối không làm phình RAM khi người dùng đổi qua lại nhiều mức tốc độ.
-4. **Đổi Tốc Độ Thời Gian Thực Không Ngắt Quãng (Live Speed Getter / Reactive Playback):**
-   - Thay vì truyền giá trị `speed` tĩnh một lần khi bấm Play, `SpriteManager` và `AudioSpritePlayer` đọc tốc độ động qua `getLiveSpeed()` ở mỗi bước từ/âm và mỗi khoảng nghỉ. Khi người dùng bấm `- / +` hoặc chọn menu tốc độ lúc đang đọc, từ/âm tiếp theo áp dụng tốc độ mới ngay lập tức.
-5. **Giao Diện Chọn Tốc Độ Kiểu YouTube Trên `KidControlBar.tsx`:**
-   - Cụm nút tinh gọn gồm: nút giảm `[-]`, nút trung tâm hiển thị tốc độ hiện tại (ví dụ `1.0x (Chuẩn)` / `0.6x`) khi bấm vào sẽ mở **Menu Popup 8 mức (`0.5x` $\to$ `1.2x`)** có dấu tích ở mức đang chọn, và nút tăng `[+]`.
-
-#### 15.3. Dependency Graph (Sơ Đồ Phụ Thuộc)
-```
-Task 15.1: Nâng cấp DSP WSOLA 2.0 chống rè/nổ cho dải 0.5x - 1.2x (AudioDspProcessor.ts)
-    │
-    ▼
-Task 15.2: Tích hợp co giãn tốc độ + LRU Cache + Live Speed vào SpriteManager & WebAudioEngine
-    │
-    ▼
-Task 15.3: Cập nhật AudioSpritePlayer co giãn cả giọng đọc & khoảng nghỉ theo tốc độ động (live)
-    │
-    ▼
-Task 15.4: Thiết kế UI chọn tốc độ 8 mức kiểu YouTube trên KidControlBar & kết nối KidLearningPage / Modals
-    │
-    ▼
-Task 15.5: Kiểm thử tự động toàn diện (Độ mượt sóng âm 0.5x-1.2x, Live Speed, UI) & Build Production
+```text
+Bài mẫu hoặc văn bản dán
+             ↓
+Tách văn bản và phân tích ngữ âm
+             ↓
+Danh sách tiếng và bước đánh vần
+             ↓
+Một bộ phát Web Audio ─────→ vị trí tiếng và bước trên giao diện
+             ↑
+Một chỉ mục và một kho MP3 VietSyllables trên thiết bị
 ```
 
-#### 15.4. Danh Sách Tasks Chi Tiết
-- [x] **Task 15.1:** Nâng cấp thuật toán WSOLA 2.0 chống rè/nổ trên dải `0.5x – 1.2x` trong `AudioDspProcessor.ts`.
-- [x] **Task 15.2:** Tích hợp bộ phát co giãn tốc độ (`playAudioSegment(token, speed)`), LRU Cache giới hạn RAM và `currentSpeed` vào `SpriteManager.ts` & `WebAudioEngine.ts`.
-- [x] **Task 15.3:** Cập nhật `AudioSpritePlayer.ts` đồng bộ tốc độ giọng đọc + khoảng nghỉ (hỗ trợ đổi tốc độ live khi đang đọc).
-- [x] **Task 15.4:** Xây dựng cụm điều khiển tốc độ 8 mức (`0.5x` $\to$ `1.2x`, mặc định `1.0x`) kiểu YouTube trên `KidControlBar.tsx` và kết nối `KidLearningPage.tsx`, `PhonicsBadgeModal.tsx`.
-- [x] **Task 15.5:** Viết bộ kiểm thử tự động `test/playback_speed_youtube.test.js` & nghiệm thu toàn bộ test suites + build production.
+- **Giao diện.** Giữ hai màn hình công khai. Dùng một luồng chọn hoặc nạp bài và một nguồn dữ liệu bài hiện tại. Chỉ giữ trạng thái giao diện cần cho vị trí tô sáng, chế độ đọc, tốc độ và tiến trình thực sự. Dùng cùng đối tượng bài học và khóa lưu hiện tại để mở được bài người dùng đã lưu trước đó, kể cả bài từ ảnh vượt giới hạn nhập văn bản hiện tại.
+- **Ngữ âm.** Giữ các quy tắc đã kiểm thử. Một nơi quyết định vai trò âm đầu, vần, thanh, bước ghép và tiếng hoàn chỉnh. Tra mẫu theo cả vai trò và chữ. Ví dụ, thẻ âm đầu `tr` tra `trờ`. Bí danh `hoc → hóc` chỉ dùng ở bước trung gian của `học`, khi quy tắc và phép nghe xác nhận cách đó. Tiếng hoàn chỉnh giữ dấu gốc, hỗ trợ hai cách đặt dấu như `hòa` và `hoà`. Kiểm tra trường hợp cùng chữ có vai trò khác nhau, ví dụ `gi`.
+- **Phát âm.** Dùng một luồng cho từ, bước đơn, cả bài và thẻ chữ cái. Giữ một AudioContext, khoảng nghỉ theo dấu câu, bộ đệm hữu hạn và phần WSOLA đang dùng. Chỉ lượt đang hoạt động được phát, tô sáng hoặc báo hoàn tất. Dừng, bấm nhanh, đổi bài, đổi chế độ hay chuyển màn hình phải vô hiệu hóa kết quả tải hoặc giải mã đang chờ của lượt trước. Tốc độ đổi trong khi đọc được áp dụng theo hành vi hiện tại. Kiểm tra lần bấm phát đầu tiên sau khi mở lại bản ngoại tuyến.
+- **Lưu trữ.** Giữ dữ liệu nén trong IndexedDB, chỉ giải mã đoạn cần phát. Một bản app phải dùng đúng cặp chỉ mục và dữ liệu. Kiểm tra cả tệp giao diện và chỉ mục thực sự mở được ngoại tuyến trước khi báo đã sẵn sàng.
+- **Tiếng không có mẫu.** Giữ văn bản, công thức và vị trí trong bài. Bỏ qua bước được đánh dấu im lặng hoặc đang chờ mẫu. Tiếng ngoài kho vẫn hiện trong bài và trình tự phát tiếp tục. Lỗi tải, lưu hoặc giải mã có thông báo riêng. Giữ hiệu ứng phản hồi thao tác. Sau khi gỡ Zalo, các tiếng ngoài VietSyllables từng đọc bằng clip Zalo lưu cục bộ sẽ chỉ còn chữ và công thức. Kiểm tra cả bài cũ có clip như vậy và bài mới chưa từng có clip.
 
-#### Checkpoint 15A (Sau Task 15.1 – 15.3: Audio Engine & DSP Core) [ĐÃ ĐẠT]
-- [x] Mọi mức tốc độ `0.5x, 0.6x, ..., 1.2x` co giãn đúng tỷ lệ thời lượng, bảo toàn cao độ (sai số $< 5\text{Hz}$), bước nhảy mẫu liên tiếp $\Delta < 0.15$ (không có cliff/pop), biên độ đầu/cuối bằng `0.0`.
-- [x] Đổi tốc độ khi đang chạy chuỗi đọc áp dụng ngay ở từ/âm kế tiếp.
+## So sánh cách đóng gói
 
-#### Checkpoint 15B (Sau Task 15.4 – 15.5: UI & End-to-End) [ĐÃ HOÀN TẤT XUẤT SẮC]
-- [x] Giao diện chọn 8 mức tốc độ (`0.5x` $\to$ `1.2x`, mặc định `1.0x`) hoạt động mượt trên cả mobile và desktop.
-- [x] 100% unit tests PASS (147/147 tests), `npm run build` 0 lỗi.
-
----
-
-## 4. Risks and Mitigations (Rủi Ro & Biện Pháp Kiểm Soát)
-
-| Rủi ro | Mức độ | Biện pháp kiểm soát |
+| Cách | Lợi ích | Cần kiểm tra |
 |---|---|---|
-| Zalo TTS bị lỗi mạng hoặc hết quota khi người dùng tải từ mới | Trung bình | Tự động fallback về Web Audio Synth tone êm ái, hiển thị thông báo rõ ràng, không bao giờ để ứng dụng im lặng. |
-| Phụ âm xát (*th, s, kh*) bị mất năng lượng khi gọt DSP | Thấp | Mở rộng pre-roll lên 25ms và chỉ bắt đầu tính năng lượng sau 5ms windowing tích phân. |
-| Người dùng bấm Dừng nhưng âm thanh vẫn bị phát đè | Thấp | Sử dụng ID định danh phiên phát (`playbackId`), hủy bỏ mọi `setTimeout` còn chờ và xả Gain về 0.0001 trong 3ms. |
-| Trình duyệt di động chặn Autoplay âm thanh | Trung bình | Cơ chế Auto-Unlock đa sự kiện (`touchstart`, `click`, `keydown`) tại `WebAudioEngine`. |
-| Danh mục 145 vần gây quá tải thị giác cho bé 6 tuổi | Thấp | Chia làm 4 nhóm vần rõ ràng với tab cuộn mượt và kích thước thẻ lớn. |
-| Token "ghờ" bị TTS Zalo phát âm sai thành "gâu" | Cao | Dùng prompt chuẩn ngữ âm tiếng Việt "gờ" cho cả `g` và `gh`, "ngờ" cho cả `ng` và `ngh`. |
+| Một tệp dữ liệu MP3 nối tiếp và một JSON chỉ mục | Cách giải thích ngắn nhất. Chỉ mục ánh xạ tên mẫu hoặc âm tiết tới vị trí và độ dài. Có thể dùng chung đoạn dữ liệu gốc cho các bí danh. | Tải khoảng 73,05 MiB, lỗi giữa chừng có thể phải tải lại tệp. Đo RAM và thời gian chuẩn bị trên máy thi. Kiểm tra host phục vụ đúng tệp và kiểm tra tải, lưu, đọc theo byte. |
+| Một kho chia thành số ít gói đồng dạng và một JSON | Chia lượt tải, lỗi chỉ ảnh hưởng một phần. Vẫn cùng nguồn, cùng định dạng và cùng mã tra. | Cần thêm mã xác định gói, quản lý tiến trình theo gói. Chỉ chọn số phần đã chứng minh cần thiết sau phép thử. |
+| 28 gói hiện tại qua một cơ chế tra | Tái sử dụng dữ liệu đã phân phối, cho phép kiểm tra việc thu gọn mã phát trước khi đổi định dạng lưu trữ. | Vẫn có nhiều tệp khi phát hành. Đây là đường cơ sở và có thể là phương án phát hành nếu đổi gói chưa đem lại đủ lợi ích. |
 
----
+Thử một tệp và số ít gói trên cùng dữ liệu với bản 28 gói. Có thể đọc từng đoạn MP3 theo khoảng byte để giải mã. Phép đo phải bao gồm cả tải và xác minh toàn gói, vì đây có thể là nơi tốn RAM nhất. So thời gian đến khi đọc được tiếng đầu, RAM và dung lượng lưu cao nhất, lượng dữ liệu tải lại sau lỗi, mức thay đổi ở mã nguồn và cách phát hành. Đo trên máy/trình duyệt dùng để demo và kiểm tra tệp qua đích triển khai thực tế. Chọn phương án ít mã và ít bước vận hành nhất trong số các phương án đạt bài thử âm học, cài mới và nâng cấp ngoại tuyến. Nếu chưa có số liệu cho máy thi hoặc đích triển khai, dùng bộ gói đã xác minh làm mốc và để quyết định đổi cách đóng gói mở. [Chuẩn File API](https://w3c.github.io/FileAPI/#slice-method-algo) · [Chuẩn Web Audio](https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-decodeaudiodata)
 
-## 5. Open Questions (Câu Hỏi Mở)
+Giữ mục tiêu cài toàn bộ 12.086 tiếng để học ngoại tuyến. Đo riêng tác động của màn tải chặn toàn app. Nếu màn này gây khó khi cài mới, so với cách cho vào xem bài và báo rõ trạng thái âm thanh trong lúc tải một kho duy nhất. Gói lõi tải riêng và kho đầy đủ tải sau là một lựa chọn thay đổi hành vi sản phẩm, cần quyết định riêng nếu số đo cho thấy đáng làm.
 
-- *Đã giải quyết:* Bé sẽ nghe phát âm chữ cái theo **Âm** (*"bờ"*, *"cờ"*, *"dờ"*) theo đúng định hướng SGK mới mà người dùng đã phê duyệt.
+## Chất lượng mẫu đọc và chuyển phiên bản
 
+- **Chất lượng mẫu.** Cả 177 khóa đang phát tra được trong kho nguồn qua các ngoại lệ từ script đồng bộ. Có 13 khóa đang chờ mẫu. Phép đo PCM trong lượt rà này cho thấy 10 mẫu nhạy cảm đều ngắn và nhỏ hơn ngưỡng của bài kiểm tra mastering khi dùng MP3 gốc. Ví dụ phần nghe được của `óc` giảm từ 262 ms xuống 129 ms, mức đỉnh PCM từ 0,860 xuống 0,563. Lấy chất lượng mẫu đã xử lý làm chuẩn khi chuyển kho. Chỉ dùng MP3 gốc làm bí danh khi vượt qua phép đối chiếu âm học và nghe thử. Đóng chung các mẫu thành phần cần xử lý với các tiếng MP3 qua cùng chỉ mục. Chỉ xóa Sprite sau khi phát qua kho mới đạt kiểm tra.
+- **Phát hành.** Sinh chỉ mục và danh sách tệp từ cùng một lần đóng gói, dùng địa chỉ có phiên bản hoặc hash. Kiểm tra chỉ mục đúng bản, cấu trúc hợp lệ, khoảng byte nằm trong gói, độ dài và hash đúng. Chuẩn bị artifact trên nguồn tải của CI và thử bản build sạch cùng phản hồi HTTP trước khi đổi điểm gọi trong app. Dùng mã phiên bản mới khi dữ liệu đổi. Diễn tập quay lại cặp app và kho trước khi dọn bản còn phục vụ người dùng.
+- **Nâng cấp ngoại tuyến.** Giữ khóa lưu bài. Dừng cách xóa gói cũ trước khi tải. Tái sử dụng gói xác minh được theo hash. Chỉ chuyển bản sau khi dữ liệu và chỉ mục đã xác minh, ghi xong và giao diện tương ứng mở được khi ngắt mạng. Khi thiếu chỗ hoặc tải đứt, giữ khả năng mở và đọc bản đã cài, thông báo để người dùng thử lại. Thử cập nhật với hai tab và rà thao tác xóa cache từ giao diện. Nếu thay định dạng cần thêm cơ chế cập nhật phức tạp, đánh giá chi phí đó vào quyết định đổi gói. Chỉ thu hồi kho cũ khi bản mới đã dùng được và các tab còn hoạt động đã thôi sử dụng bản cũ.
+- Bản hiện tại có nhiều thay đổi chưa commit. Khi triển khai, so diff từng phần với trạng thái làm việc đang có và chỉ loại mã hoặc tài nguyên đã xác nhận thuộc luồng bị thay. Giữ dữ liệu đầu vào cần để tái tạo kho. Rà cả lệnh `npm`, lockfile, pipeline và tài nguyên copy sang `dist`.
+
+## Thứ tự triển khai và mốc xác nhận
+
+1. Ghi đường cơ sở qua hai điểm vào công khai. Gỡ OCR theo một hạng mục riêng có kiểm tra mở lại bài cũ.
+2. Đối chiếu ánh xạ và chất lượng phát âm. Thử đóng gói trong thư mục tạm song song với việc chuẩn bị bộ kiểm tra build, tải và nâng cấp cho kho chung.
+3. Chuyển luồng đọc trơn, đánh vần và bảng chữ cái sang một bộ phát dùng dữ liệu đã xác minh. Cập nhật kiểm thử hành vi theo mỗi luồng. Khi cả hai màn qua kiểm tra, gỡ Zalo, Sprite và mã gọi cũ.
+4. Thu gọn giao diện, mô-đun ngữ âm, DSP và script còn lại theo điểm gọi thực tế. Nếu đổi cách đóng gói, thực hiện trong hạng mục riêng sau khi có số đo và kế hoạch chuyển phiên bản đạt điều kiện.
+5. Build từ checkout sạch, kiểm tra cài mới và nâng cấp ngoại tuyến, rồi đồng bộ mô tả kỹ thuật với bản cuối.
+
+Nghiệm thu bằng cả bài thử giao diện và rà mã. Ghi cụ thể các mô-đun, phụ thuộc, lệnh và đường gọi đã hợp nhất hoặc gỡ. Người đọc mã có thể lần theo một đường từ bài nhập đến công thức và âm phát ra ở hai màn công khai. Bài cũ mở lại được. Bản đã cài phát được khi ngắt mạng, kể cả sau một lần cập nhật thất bại. Ở lần kiểm tra đường cơ sở trước, 50 ca tập trung đạt và một ca tải archive trong bộ test đầy đủ gặp lỗi kết nối localhost trong sandbox. Chạy lại và ghi rõ điều kiện của lần nghiệm thu.
+
+Danh sách việc và điều kiện nghiệm thu nằm ở phần **Đơn giản hóa toàn bộ mã nguồn** trong `tasks/todo.md`.
