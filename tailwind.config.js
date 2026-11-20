@@ -27,7 +27,7 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['Mali', 'system-ui', 'sans-serif'],
       },
     },
   },

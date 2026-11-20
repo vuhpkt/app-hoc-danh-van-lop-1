@@ -1,6 +1,12 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { GRADE1_LESSONS } from '../src/core/data/grade1Lessons.ts';
+
+const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readText = (relPath) => fs.readFileSync(path.join(rootDir, relPath), 'utf-8');
 
 test('Minimalist UI & Pedagogical Design Standards', async (t) => {
   await t.test('1. Core Grade 1 Lessons adhere to textbook curriculum without non-standard text', () => {
@@ -23,5 +29,26 @@ test('Minimalist UI & Pedagogical Design Standards', async (t) => {
       const words = line.trim().split(/\s+/);
       assert.strictEqual(words.length, 4, 'Poem line has exactly 4 words (thơ 4 chữ)');
     });
+  });
+
+  await t.test('3. Self-hosted Mali font offline configuration (no external font CDNs)', () => {
+    const tailwindConfig = readText('tailwind.config.js');
+    const indexCss = readText('src/index.css');
+    const indexHtml = readText('index.html');
+    const mainTsx = readText('src/main.tsx');
+
+    assert.match(tailwindConfig, /sans:\s*\[\s*'Mali'/);
+    assert.doesNotMatch(tailwindConfig, /'Inter'/);
+
+    assert.match(indexCss, /font-family:\s*'Mali'/);
+    assert.match(indexCss, /font-synthesis-weight:\s*none\s*;/);
+
+    assert.doesNotMatch(indexHtml, /fonts\.googleapis\.com|fonts\.gstatic\.com/i);
+    assert.doesNotMatch(indexCss, /fonts\.googleapis\.com|fonts\.gstatic\.com/i);
+
+    for (const weight of ['400', '500', '600', '700']) {
+      assert.match(mainTsx, new RegExp(`@fontsource/mali/vietnamese-${weight}\\.css`));
+      assert.match(mainTsx, new RegExp(`@fontsource/mali/latin-${weight}\\.css`));
+    }
   });
 });
