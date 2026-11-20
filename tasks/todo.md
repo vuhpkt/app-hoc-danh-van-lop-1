@@ -448,3 +448,9 @@ Rà diff, tệp sinh ra, test và tài liệu đang được dùng. Đối chi�
 - [ ] **Task 10 (Phase A/B & Mục 8 cũ):** Thẩm âm thực tế & kiểm thử đầy đủ trên **Mobile / iOS Safari / máy demo KHKT** (27 âm đầu, 6 dấu thanh, 4 bài SGK, 8 mức tốc độ `0.5x–1.2x`, `Bảng Vần`, `Khay Ghép Vần`); đánh giá thực tế 10 mẫu ngắn nhạy cảm (`óc`, `ích`...).
 - [ ] **Task 11 (Mục 8 cũ):** Kiểm chứng phát hành & nâng cấp ngoại tuyến trên **host thật (GitHub Pages / Vercel)**: build từ checkout sạch có `AUDIO_PACKS_ARCHIVE_URL` / GitHub Release, thử nâng cấp khi mở 2 tab, ngắt mạng giữa chừng, mô phỏng `QuotaExceededError`, và diễn tập rollback.
 - [ ] **Task 12 (Backlog chủ động hoãn):** Bổ sung **13 khóa đánh vần còn thiếu** (`pendingKeys.ts` / `raw-audio/pending-rimes.json`) và xử lý **10 mẫu âm ngắn nhạy cảm** nếu Task 10 cho thấy cần cải thiện.
+
+## Phase 6: Đọc Nối Tiếp Từ Vị Trí Từ Đang Chọn & Tự Động Cập Nhật Service Worker
+- [x] **Task 13:** Bổ sung Phase 6 vào `tasks/plan.md` và `tasks/todo.md`.
+- [x] **Task 14:** Cấu hình Service Worker tự kích hoạt bản mới (`registerType: 'autoUpdate'`, `skipWaiting`, `clients.claim()`, `controllerchange` reload trong `src/main.tsx`), kèm test trong `test/kid_ui_minimalist.test.js`.
+- [x] **Task 15:** Hỗ trợ đọc nối tiếp từ vị trí từ vừa chọn / vừa tạm dừng ở cả 2 chế độ (`spelling` & `fluent`) qua `LessonPlayer.resolveNextResumeIndex`, `startIndex` trong `playLesson` và `resumeWordIdx` trong `KidLearningPage.tsx`, kèm tests trong `test/kid_screen_sync.test.js`.
+- [ ] **Task 16:** Khởi động lại bản preview trên cổng `4173`, kiểm thử trực tiếp và cập nhật checklist tương tác cho người dùng.

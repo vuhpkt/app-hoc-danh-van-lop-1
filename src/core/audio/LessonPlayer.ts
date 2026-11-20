@@ -194,6 +194,11 @@ export class LessonPlayer {
     if (step) this.playSample(step.label, speed, step.options, onDone, onError);
   }
 
+  public static resolveNextResumeIndex(clickedWordIndex: number, totalWords: number): number {
+    if (totalWords <= 0 || clickedWordIndex < 0) return 0;
+    return clickedWordIndex + 1 < totalWords ? clickedWordIndex + 1 : 0;
+  }
+
   public static playLesson(
     words: Word[],
     spelling: boolean,
@@ -201,9 +206,10 @@ export class LessonPlayer {
     onStep?: (word: number, step: number, label: string) => void,
     onDone?: () => void,
     onError?: (error: unknown) => void,
+    startIndex = 0,
   ): void {
     this.playWords(words, word => spelling && word.breakdown ? this.stepsForWord(word.breakdown) : [{ label: word.text }],
-      speed, onStep, onDone, onError);
+      speed, onStep, onDone, onError, startIndex);
   }
 
   public static playBlend(
@@ -220,11 +226,13 @@ export class LessonPlayer {
   private static playWords(
     words: Word[], getSteps: (word: Word) => Step[], speed: number,
     onStep?: (word: number, step: number, label: string) => void,
-    onDone?: () => void, onError?: (error: unknown) => void,
+    onDone?: () => void, onError?: (error: unknown) => void, startIndex = 0,
   ): void {
     this.setSpeed(speed);
+    const start = startIndex > 0 && startIndex < words.length ? Math.floor(startIndex) : 0;
     this.start(async signal => {
-      for (const [wordIndex, word] of words.entries()) {
+      for (let wordIndex = start; wordIndex < words.length; wordIndex++) {
+        const word = words[wordIndex];
         const steps = getSteps(word);
         for (const [stepIndex, step] of steps.entries()) {
           if (signal.aborted) return;

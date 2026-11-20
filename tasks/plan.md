@@ -124,3 +124,10 @@ Danh sách việc và điều kiện nghiệm thu nằm ở phần **Đơn giả
 3. **Phase 3 (Tasks 6–7):** Nối `RimeCard` (`Bảng Vần`) và `SoundBlendingTray` (`Khay Ghép Vần`) vào `AlphabetLearningPage.tsx` theo TDD.
 4. **Phase 4 (Tasks 8–9):** Tích hợp font `Mali` self-hosted offline và kiểm chứng runtime/Cold-Reload offline trên `npm run preview`.
 5. **Phase 5 (Tasks 10–12 — Hậu tái cấu trúc / Trước demo KHKT):** Thẩm âm Safari/iPad/máy thi, kiểm chứng deploy & nâng cấp 2 tab trên host thật, và bổ sung 13 khóa thiếu / rà 10 mẫu ngắn nếu cần.
+
+## Phase 6: Đọc Nối Tiếp Từ Vị Trí Từ Đang Chọn & Tự Động Cập Nhật Service Worker
+
+- **Mục tiêu:**
+  1. Tự động kích hoạt Service Worker bản mới (`autoUpdate`, `skipWaiting`, `clients.claim()`, reload khi `controllerchange` có controller cũ) để không bị kẹt cache cũ.
+  2. Hỗ trợ bấm *"Đọc cho bé nghe"* tiếp tục từ vị trí từ vừa click (`k + 1`, quay vòng ở cuối bài) hoặc từ vị trí vừa bấm *"Dừng lại"* trong cả 2 chế độ **Đánh vần** và **Đọc trơn**; nút `↺ Đọc lại từ đầu` và chọn bài mới đặt lại về đầu bài.
+- **Nhiệm vụ:** Tasks 13–16 (theo dõi trạng thái trong `tasks/todo.md`).

@@ -20,6 +20,7 @@ export const KidLearningPage: React.FC = () => {
 
   const tokens = useMemo(() => tokenizeVietnameseText(currentLesson.text), [currentLesson.text]);
   const [activeWordIdx, setActiveWordIdx] = useState<number>(-1);
+  const [resumeWordIdx, setResumeWordIdx] = useState<number>(0);
   const [activeSubStepIndex, setActiveSubStepIndex] = useState<number>(-1);
   const [activeSubStepLabel, setActiveSubStepLabel] = useState<string>('');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -33,10 +34,16 @@ export const KidLearningPage: React.FC = () => {
   const handleStop = useCallback(() => {
     LessonPlayer.stop();
     setIsPlaying(false);
-    setActiveWordIdx(-1);
     setActiveSubStepIndex(-1);
     setActiveSubStepLabel('');
   }, []);
+
+  const handleResetToStart = useCallback(() => {
+    handleStop();
+    setActiveWordIdx(-1);
+    setResumeWordIdx(0);
+    setSelectedToken(null);
+  }, [handleStop]);
 
   useEffect(() => () => LessonPlayer.stop(), []);
 
@@ -65,9 +72,8 @@ export const KidLearningPage: React.FC = () => {
   }, [activeWordIdx, selectedToken, syllablesOnly]);
 
   const handleSelectLesson = (lesson: CustomLessonData) => {
-    handleStop();
+    handleResetToStart();
     setAudioError(false);
-    setSelectedToken(null);
     setCurrentLesson(lesson);
     saveActiveLesson(lesson);
   };
@@ -90,16 +96,19 @@ export const KidLearningPage: React.FC = () => {
     setIsPlaying(true);
     audioManager.playClickSound();
     const spelling = readingMode !== 'fluent';
+    const startIdx = resumeWordIdx >= 0 && resumeWordIdx < syllablesOnly.length ? resumeWordIdx : 0;
     LessonPlayer.playLesson(LessonPlayer.packageTokensForPlayback(tokens), spelling, speed,
       (word, step, label) => {
         setActiveWordIdx(word);
+        setResumeWordIdx(word);
         if (spelling) showStep(step, label);
       },
       () => {
-        handleStop();
+        handleResetToStart();
         audioManager.playSuccessChime();
       },
       reportAudioError,
+      startIdx,
     );
   };
 
@@ -107,7 +116,10 @@ export const KidLearningPage: React.FC = () => {
     handleStop();
     setSelectedToken(token);
     const syllableIndex = syllablesOnly.findIndex(item => item.id === token.id);
-    if (syllableIndex !== -1) setActiveWordIdx(syllableIndex);
+    if (syllableIndex !== -1) {
+      setActiveWordIdx(syllableIndex);
+      setResumeWordIdx(LessonPlayer.resolveNextResumeIndex(syllableIndex, syllablesOnly.length));
+    }
     if (!token.phonics) return;
     if (readingMode === 'fluent') {
       LessonPlayer.playSample(token.text, speed, undefined, undefined, reportAudioError);
@@ -149,7 +161,10 @@ export const KidLearningPage: React.FC = () => {
     if (!currentStageToken?.phonics) return;
     handleStop();
     const index = syllablesOnly.findIndex(item => item.id === currentStageToken.id);
-    if (index !== -1) setActiveWordIdx(index);
+    if (index !== -1) {
+      setActiveWordIdx(index);
+      setResumeWordIdx(LessonPlayer.resolveNextResumeIndex(index, syllablesOnly.length));
+    }
     playSingleWord(currentStageToken);
   };
 
@@ -263,7 +278,7 @@ export const KidLearningPage: React.FC = () => {
         readingMode={readingMode}
         speed={speed}
         onTogglePlay={handleTogglePlay}
-        onReset={handleStop}
+        onReset={handleResetToStart}
         onModeChange={(m) => {
           handleStop();
           setSelectedToken(null);
