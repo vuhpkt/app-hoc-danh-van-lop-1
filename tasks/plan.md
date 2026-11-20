@@ -108,7 +108,7 @@ Danh sách việc và điều kiện nghiệm thu nằm ở phần **Đơn giả
 
 # Kế hoạch tái cấu trúc nền tảng, Khay ghép vần & Font Mali
 
-> **Trạng thái:** Đang triển khai trên nhánh `chore/restructure-foundation-and-phonics-ui` (bắt đầu 2026-11-20).
+> **Trạng thái:** Phase 1–4 đã hoàn tất và nghiệm thu cục bộ trên nhánh `chore/restructure-foundation-and-phonics-ui` (2026-11-20); Phase 5 còn mở cho khâu chuẩn bị demo & phát hành KHKT.
 
 ## Mục tiêu & Quyết định kiến trúc
 - **Kho âm thanh chuẩn lâu dài:** Giữ nguyên **28 gói VietSyllables MP3 gốc** (12.086 tiếng, 76.593.953 bytes) + 1 chỉ mục + `LessonPlayer`/`AudioLibrary`; gỡ `sprite-main.*`, `audio-map.json`, `raw-audio/*.mp3` và 4 script mastering cũ (giữ `raw-audio/manifest.json`, `raw-audio/pending-rimes.json` cho test và bổ sung 13 khóa thiếu sau này).

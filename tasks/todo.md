@@ -417,26 +417,32 @@ Rà diff, tệp sinh ra, test và tài liệu đang được dùng. Đối chi�
 - [x] Working tree sạch, `npm test` (107/107) & `npm run build` PASS.
 
 ## Phase 2: Chuẩn Hóa Context Rules File & Đồng Bộ Docs/ADRs
-- [ ] **Task 3:** Tạo `AGENTS.md` ở root (< 120 dòng) và cập nhật `tasks/plan.md`, `tasks/todo.md`.
-- [ ] **Task 4:** Viết `ADR-006` (kho 28 gói VietSyllables thống nhất) & `ADR-007` (bỏ OCR, ưu tiên văn bản) và cập nhật trạng thái `ADR-001`, `ADR-002`, `ADR-003`.
-- [ ] **Task 5:** Cập nhật `SPEC.md` (v3.0.0), sửa broken link & sơ đồ `docs/architecture.md`, gắn banner ngữ cảnh cho `docs/bao_cao_giai_phap_cong_nghe.md` & `danh_muc_am_thanh_lop_1.md`.
+- [x] **Task 3:** Tạo `AGENTS.md` ở root (< 120 dòng) và cập nhật `tasks/plan.md`, `tasks/todo.md`.
+- [x] **Task 4:** Viết `ADR-006` (kho 28 gói VietSyllables thống nhất) & `ADR-007` (bỏ OCR, ưu tiên văn bản) và cập nhật trạng thái `ADR-001`, `ADR-002`, `ADR-003`.
+- [x] **Task 5:** Cập nhật `SPEC.md` (v3.0.0), sửa broken link & sơ đồ `docs/architecture.md`, gắn banner ngữ cảnh cho `docs/bao_cao_giai_phap_cong_nghe.md` & `danh_muc_am_thanh_lop_1.md`.
 
 ### Checkpoint 2
-- [ ] Context & tài liệu đồng bộ một nguồn sự thật.
+- [x] Context & tài liệu đồng bộ một nguồn sự thật.
 
 ## Phase 3: Nối Lại Thẻ Vần (`RimeCard`) & Khay Ghép Vần (`SoundBlendingTray`)
-- [ ] **Task 6:** Nối tab `Bảng Vần` (`RimeCard` theo 4 họ vần) vào `AlphabetLearningPage.tsx` (TDD: thêm test trước, giữ UI contract, `min-h-[48px]`, `onError` ở `LessonPlayer.playBlend`).
-- [ ] **Task 7:** Nối tab `Khay Ghép Vần` (`SoundBlendingTray`) vào `AlphabetLearningPage.tsx` (giữ top nav 2 nút ở `App.tsx`, thêm test tích hợp và cập nhật `README.md`).
+- [x] **Task 6:** Nối tab `Bảng Vần` (`RimeCard` theo 4 họ vần) vào `AlphabetLearningPage.tsx` (TDD: thêm test trước, giữ UI contract, `min-h-[48px]`, `onError` ở `LessonPlayer.playBlend`).
+- [x] **Task 7:** Nối tab `Khay Ghép Vần` (`SoundBlendingTray`) vào `AlphabetLearningPage.tsx` (giữ top nav 2 nút ở `App.tsx`, thêm test tích hợp và cập nhật `README.md`).
 
 ### Checkpoint 3
-- [ ] `Bảng Chữ Cái` có đủ 4 tab hoạt động, `npm test` & `npm run build` PASS.
+- [x] `Bảng Chữ Cái` có đủ 4 tab hoạt động, `npm test` & `npm run build` PASS.
 
 ## Phase 4: Nâng Cấp Font Chữ Sang `Mali` (Self-Hosted Offline)
-- [ ] **Task 8:** Cài `@fontsource/mali` (chỉ bộ `vietnamese` + `latin`, weights `400/500/600/700`), cập nhật `src/main.tsx`, `src/index.css`, `tailwind.config.js`, đảm bảo `dist/sw.js` precache đủ `.woff2`.
-- [ ] **Task 9:** Kiểm thử trình duyệt & Offline Cold-Reload trên `npm run preview`, hoàn thiện cập nhật `tasks/todo.md`.
+- [x] **Task 8:** Cài `@fontsource/mali` (chỉ bộ `vietnamese` + `latin`, weights `400/500/600/700`), cập nhật `src/main.tsx`, `src/index.css`, `tailwind.config.js`, đảm bảo `dist/sw.js` precache đủ `.woff2`.
+- [x] **Task 9:** Kiểm thử trình duyệt & Offline Cold-Reload trên `npm run preview`, hoàn thiện cập nhật `tasks/todo.md`.
 
 ### Checkpoint 4
-- [ ] Đợt tái cấu trúc hoàn tất sạch sẽ, sẵn sàng phát triển tiếp & chuẩn bị demo KHKT.
+- [x] Đợt tái cấu trúc hoàn tất sạch sẽ, sẵn sàng phát triển tiếp & chuẩn bị demo KHKT.
+
+### Kết quả kiểm chứng (2026-11-20)
+- `npm test`: **111/111 PASS** (0 fail, 0 skipped).
+- `npm run build`: **PASS** (`tsc -b && vite build`, `dist/sw.js` precache 16 entries / `1605.41 KiB`, gồm đủ 8 tệp `mali-{vietnamese,latin}-{400,500,600,700}-normal-*.woff2`).
+- `node scripts/verify-vietsyllables-packs.js`: **PASS** (28 gói, `76.593.953 bytes`, `12.086` âm tiết).
+- Chrome DevTools trên `npm run preview -- --port 4173`: Preload gate hoàn tất 100% (`73.05 / 73.05 MiB`, `Offline Shell sẵn sàng`), kiểm chứng font `Mali` hiển thị đúng trên cả `Bé Đọc` (kèm `PhonicsBadgeModal`) và 4 tab của `Bảng Chữ Cái` (`29 Chữ Cái`, `11 Âm Ghép`, `Bảng Vần`, `Khay Ghép Vần`), không gọi CDN ngoài, 0 lỗi console, và **Offline Cold-Reload** mở app + phát mượt khi ngắt mạng.
 
 ## Phase 5: Kế Hoạch Cũ Chưa Chốt Sổ *(Backlog Chuẩn Bị Demo KHKT & Phát Hành)*
 - [ ] **Task 10 (Phase A/B & Mục 8 cũ):** Thẩm âm thực tế & kiểm thử đầy đủ trên **Mobile / iOS Safari / máy demo KHKT** (27 âm đầu, 6 dấu thanh, 4 bài SGK, 8 mức tốc độ `0.5x–1.2x`, `Bảng Vần`, `Khay Ghép Vần`); đánh giá thực tế 10 mẫu ngắn nhạy cảm (`óc`, `ích`...).
