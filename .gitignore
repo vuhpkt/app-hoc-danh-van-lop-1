@@ -42,3 +42,13 @@ scripts/test_*.js
 vietsyllables-audio/
 public/audio/packs/
 public/audio/syllables-index.*.json
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Python cache & Office lock files
+__pycache__/
+~$*
+
+# KHKT competition documents & report builders (kept locally only)
+khkt-docs/
