@@ -1,6 +1,6 @@
 # Học đánh vần Tiếng Việt lớp 1
 
-Ứng dụng web hỗ trợ trẻ luyện đọc trơn, đánh vần và nghe 29 chữ cái cùng 11 âm ghép. Người dùng có thể chọn một trong bốn bài mẫu hoặc nhập bài mới. Sau khi chuẩn bị kho âm lần đầu, hai màn hình học có thể mở và phát khi mất mạng.
+Ứng dụng web hỗ trợ trẻ luyện đọc trơn, đánh vần và học 29 chữ cái, 11 âm ghép, `Bảng Vần` cùng `Khay Ghép Vần` trong màn hình `Bảng Chữ Cái`. Người dùng có thể chọn một trong bốn bài mẫu hoặc nhập bài mới. Sau khi chuẩn bị kho âm lần đầu, hai màn hình học có thể mở và phát khi mất mạng.
 
 ## Chạy dự án
 

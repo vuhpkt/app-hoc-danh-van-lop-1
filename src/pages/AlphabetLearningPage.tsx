@@ -10,8 +10,9 @@ import { LessonPlayer } from '../core/audio/LessonPlayer.ts';
 import { PENDING_COMPONENT_KEYS } from '../core/audio/pendingKeys.ts';
 import { LetterCard } from '../components/alphabet/LetterCard.tsx';
 import { RimeCard } from '../components/alphabet/RimeCard.tsx';
+import { SoundBlendingTray } from '../components/alphabet/SoundBlendingTray.tsx';
 
-type AlphabetTab = 'letters' | 'compounds' | 'rimes';
+type AlphabetTab = 'letters' | 'compounds' | 'rimes' | 'blending';
 
 export const AlphabetLearningPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AlphabetTab>('letters');
@@ -79,7 +80,7 @@ export const AlphabetLearningPage: React.FC = () => {
           </div>
 
           {/* Tab Điều Hướng Chuẩn Montessori */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-3">
             <button
               type="button"
               onClick={() => handleTabChange('letters')}
@@ -126,6 +127,22 @@ export const AlphabetLearningPage: React.FC = () => {
             >
               <span>an</span>
               <span>Bảng Vần</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTabChange('blending')}
+              className={`
+                min-h-[48px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer shadow-sm
+                ${
+                  activeTab === 'blending'
+                    ? 'bg-sky-600 text-white shadow-[0_4px_0_#0369a1] -translate-y-0.5'
+                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                }
+              `}
+            >
+              <span>b+a</span>
+              <span>Khay Ghép Vần</span>
             </button>
           </div>
         </div>
@@ -252,6 +269,9 @@ export const AlphabetLearningPage: React.FC = () => {
             ))}
           </div>
         )}
+
+        {/* TAB 4: KHAY GHÉP VẦN TƯƠNG TÁC */}
+        {activeTab === 'blending' && <SoundBlendingTray />}
       </div>
     </div>
   );

@@ -42,6 +42,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
   const [selectedRime, setSelectedRime] = useState<string>('an');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(-1);
+  const [audioError, setAudioError] = useState<boolean>(false);
 
   // Dọn dẹp âm thanh khi component unmount
   React.useEffect(() => {
@@ -55,6 +56,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
 
   const handlePlayBlend = () => {
     if (isPlaying || isRimePending) return;
+    setAudioError(false);
     setIsPlaying(true);
     setActiveStepIndex(0);
 
@@ -66,11 +68,17 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
         setIsPlaying(false);
         setActiveStepIndex(-1);
       },
+      () => {
+        setIsPlaying(false);
+        setActiveStepIndex(-1);
+        setAudioError(true);
+      },
     );
   };
 
   const handleReset = () => {
     LessonPlayer.stop();
+    setAudioError(false);
     setIsPlaying(false);
     setActiveStepIndex(-1);
     setSelectedConsonant('b');
@@ -95,7 +103,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
         <button
           type="button"
           onClick={handleReset}
-          className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-stone-600 bg-white/80 hover:bg-white border border-stone-200 shadow-sm active:scale-95 cursor-pointer"
+          className="flex items-center gap-1 px-3 py-2 min-h-[48px] rounded-xl text-xs font-bold text-stone-600 bg-white/80 hover:bg-white border border-stone-200 shadow-sm active:scale-95 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Đặt lại
@@ -113,6 +121,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
             type="button"
             disabled={isPlaying}
             onClick={() => {
+              setAudioError(false);
               setSelectedConsonant(p.c);
               setSelectedRime(p.r);
             }}
@@ -157,7 +166,10 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
           <select
             value={selectedConsonant}
             disabled={isPlaying}
-            onChange={(e) => setSelectedConsonant(e.target.value)}
+            onChange={(e) => {
+              setAudioError(false);
+              setSelectedConsonant(e.target.value);
+            }}
             aria-label="Chọn âm đầu"
             className={`mt-2 text-xs font-bold px-2 py-1.5 rounded-xl border border-sky-300 bg-white shadow-sm text-sky-900 outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
               isPlaying ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
@@ -199,7 +211,10 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
           <select
             value={selectedRime}
             disabled={isPlaying}
-            onChange={(e) => setSelectedRime(e.target.value)}
+            onChange={(e) => {
+              setAudioError(false);
+              setSelectedRime(e.target.value);
+            }}
             aria-label="Chọn vần"
             className={`mt-2 text-xs font-bold px-2 py-1.5 rounded-xl border border-emerald-300 bg-white shadow-sm text-emerald-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 max-w-[130px] ${
               isPlaying ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
@@ -252,6 +267,11 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
       </div>
 
       {/* Action Button: Ghép Vần & Nghe Đọc */}
+      {audioError && (
+        <p role="status" className="text-center text-sm text-rose-700 font-medium mb-2">
+          Không mở được mẫu âm. Hãy thử lại.
+        </p>
+      )}
       <div className="flex justify-center mt-4">
         <button
           type="button"
@@ -259,7 +279,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
           disabled={isPlaying || isRimePending}
           title={isRimePending ? 'Chờ bổ sung âm thanh' : undefined}
           className={`
-            flex items-center gap-2.5 px-6 py-3 rounded-2xl text-base font-extrabold text-white
+            flex items-center gap-2.5 px-6 py-3 min-h-[48px] rounded-2xl text-base font-extrabold text-white
             transition-all duration-150
             ${
               isRimePending

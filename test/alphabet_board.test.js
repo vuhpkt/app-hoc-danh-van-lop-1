@@ -278,6 +278,20 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.ok(capturedError instanceof Error, 'playBlend phải chuyển lỗi qua callback onError');
     assert.match(capturedError.message, /AudioContext unavailable/);
   });
+
+  await t.test('14. UI Integration: AlphabetLearningPage nối tab Khay Ghép Vần (SoundBlendingTray) và giữ top nav 2 màn hình', () => {
+    const pageCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'AlphabetLearningPage.tsx'), 'utf-8');
+    assert.match(pageCode, /import\s*\{[^}]*SoundBlendingTray[^}]*\}\s*from/);
+    assert.ok(pageCode.includes("'blending'"), "AlphabetLearningPage phải hỗ trợ tab 'blending'");
+    assert.ok(pageCode.includes('<SoundBlendingTray'), 'AlphabetLearningPage phải render component SoundBlendingTray');
+
+    const trayCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'alphabet', 'SoundBlendingTray.tsx'), 'utf-8');
+    assert.ok(trayCode.includes('Không mở được mẫu âm'), 'SoundBlendingTray phải hiển thị thông báo lỗi khi phát thất bại');
+    assert.ok(trayCode.includes('min-h-[48px]'), 'Nút chính trên SoundBlendingTray phải đạt tối thiểu 48px');
+
+    const appCode = fs.readFileSync(path.join(rootDir, 'src', 'App.tsx'), 'utf-8');
+    assert.match(appCode, /useState<'reader'\s*\|\s*'alphabet'>/);
+  });
 });
 
 
