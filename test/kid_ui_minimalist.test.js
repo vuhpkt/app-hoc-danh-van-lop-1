@@ -51,4 +51,17 @@ test('Minimalist UI & Pedagogical Design Standards', async (t) => {
       assert.match(mainTsx, new RegExp(`@fontsource/mali/latin-${weight}\\.css`));
     }
   });
+
+  await t.test('4. PWA Service Worker auto-activates new builds without getting stuck on stale cache', () => {
+    const viteConfig = readText('vite.config.ts');
+    const swTs = readText('src/sw.ts');
+    const mainTsx = readText('src/main.tsx');
+
+    assert.match(viteConfig, /registerType:\s*'autoUpdate'/);
+    assert.match(swTs, /skipWaiting\s*\(/);
+    assert.match(swTs, /clients\.claim\s*\(/);
+    assert.match(swTs, /SKIP_WAITING/);
+    assert.match(mainTsx, /controllerchange/);
+    assert.match(mainTsx, /location\.reload/);
+  });
 });
