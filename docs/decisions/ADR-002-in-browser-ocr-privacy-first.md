@@ -1,7 +1,7 @@
 # ADR-002: Nhận Diện Trang Sách Bằng Client-Side In-Browser OCR Bảo Mật Quyền Riêng Tư
 
 ## Trạng Thái (Status)
-**Accepted (Đã áp dụng)**
+**Superseded by [ADR-007](./ADR-007-text-first-lesson-input-and-ocr-removal.md)** (Đã bỏ OCR khỏi ứng dụng, chuyển sang nhập văn bản trực tiếp).
 
 ## Ngày (Date)
 2026-09-16

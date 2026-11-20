@@ -1,7 +1,7 @@
 # ADR-003: Xử Lý Tín Hiệu Số DSP & Kéo Giãn Âm Học WSOLA Bảo Toàn Cao Độ
 
 ## Trạng Thái (Status)
-**Accepted (Đã áp dụng)**
+**Partially superseded by [ADR-006](./ADR-006-unified-offline-vietsyllables-audio-library.md)** (Giữ nguyên nguyên tắc WSOLA bảo toàn cao độ; đã chuyển từ kéo giãn FFmpeg vào Master Sprite sang WSOLA 2.0 runtime thuần TypeScript 8 mức tốc độ `0.5x–1.2x` trên 28 gói MP3 gốc).
 
 ## Ngày (Date)
 2026-09-17

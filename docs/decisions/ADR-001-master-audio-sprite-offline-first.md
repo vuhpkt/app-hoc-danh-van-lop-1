@@ -1,7 +1,7 @@
 # ADR-001: Kiến Trúc Master Audio Sprite Offline-First & Loại Bỏ Triệt Để Web Speech API
 
 ## Trạng Thái (Status)
-**Accepted (Đã áp dụng)**
+**Superseded by [ADR-006](./ADR-006-unified-offline-vietsyllables-audio-library.md)** (Thay thế bởi kho 28 gói VietSyllables thống nhất; giữ nguyên quyết định loại bỏ Web Speech API và chạy offline-first).
 
 ## Ngày (Date)
 2026-09-15 (Cập nhật phiên bản v4.2.0 ngày 2026-09-17)
