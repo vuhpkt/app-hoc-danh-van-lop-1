@@ -206,9 +206,15 @@ export class LessonPlayer {
       speed, onStep, onDone, onError);
   }
 
-  public static playBlend(labels: string[], speed: number, onStep: (index: number) => void, onDone: () => void): void {
+  public static playBlend(
+    labels: string[],
+    speed: number,
+    onStep: (index: number) => void,
+    onDone: () => void,
+    onError?: (error: unknown) => void,
+  ): void {
     this.playWords([{ text: '' }], () => labels.map(label => ({ label })),
-      speed, (_word, step) => onStep(step), onDone);
+      speed, (_word, step) => onStep(step), onDone, onError);
   }
 
   private static playWords(

@@ -82,7 +82,7 @@ export const RimeCard: React.FC<RimeCardProps> = React.memo(({
           }
           aria-label={`Đánh vần mẩu vần ${rime.rime}${isRimePending ? ' (Chờ bổ sung âm thanh)' : ''}`}
           className={`
-            flex items-center justify-center gap-1 px-3 py-2 min-h-[44px] min-w-[44px] rounded-xl text-xs font-bold
+            flex items-center justify-center gap-1 px-3 py-2 min-h-[48px] min-w-[48px] rounded-xl text-xs font-bold
             transition-all duration-150 shadow-sm outline-none
             focus-visible:ring-2 focus-visible:ring-emerald-500
             ${

@@ -240,6 +240,44 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.equal(blendCa.audioSteps.length, 3);
     assert.deepEqual(blendCa.audioSteps, ['am_dau__c', 'van__a', 'ca']);
   });
+
+  await t.test('12. UI Integration: AlphabetLearningPage nối tab Bảng Vần (RimeCard) với RIME_CATEGORIES và dọn dừng khi đổi tab', () => {
+    const pageCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'AlphabetLearningPage.tsx'), 'utf-8');
+    assert.match(pageCode, /import\s*\{[^}]*RIME_CATEGORIES[^}]*\}\s*from/);
+    assert.match(pageCode, /import\s*\{[^}]*RimeCard[^}]*\}\s*from/);
+    assert.ok(pageCode.includes("'rimes'"), "AlphabetLearningPage phải hỗ trợ tab 'rimes'");
+    assert.ok(pageCode.includes('<RimeCard'), 'AlphabetLearningPage phải render component RimeCard');
+    assert.ok(pageCode.includes('LessonPlayer.stop()'), 'AlphabetLearningPage phải dừng phát khi đổi tab');
+
+    const rimeCardCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'alphabet', 'RimeCard.tsx'), 'utf-8');
+    assert.ok(rimeCardCode.includes('min-h-[48px]'), 'Nút Ghép trên RimeCard phải đạt tối thiểu 48px theo Fitts Law');
+  });
+
+  await t.test('13. LessonPlayer.playBlend hỗ trợ callback onError khi tải kho âm thất bại', async (t2) => {
+    const { LessonPlayer } = await import('../src/core/audio/LessonPlayer.ts');
+    const { webAudioEngine } = await import('../src/core/audio/WebAudioEngine.ts');
+    let capturedError = null;
+
+    t2.mock.method(webAudioEngine, 'getAudioContext', () => {
+      throw new Error('AudioContext unavailable');
+    });
+    t2.after(() => LessonPlayer.stop());
+
+    await new Promise((resolve) => {
+      LessonPlayer.playBlend(
+        ['am_dau__b'],
+        1,
+        () => {},
+        resolve,
+        (err) => {
+          capturedError = err;
+        },
+      );
+    });
+
+    assert.ok(capturedError instanceof Error, 'playBlend phải chuyển lỗi qua callback onError');
+    assert.match(capturedError.message, /AudioContext unavailable/);
+  });
 });
 
 
