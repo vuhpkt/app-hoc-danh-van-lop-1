@@ -1,3 +1,5 @@
+> **Danh sách việc hiện hành (2026-11-20):** [Kế hoạch tái cấu trúc nền tảng, Khay ghép vần & Font Mali](#kế-hoạch-tái-cấu-trúc-nền-tảng-khay-ghép-vần--font-mali). Các mục Phase A/B và đợt đơn giản hóa bên dưới lưu lại lịch sử trước đó.
+
 # Danh Sách Nhiệm Vụ (Task List) - Thay Thế Âm Thanh Sang `vietsyllables.com`
 
 > Xem [danh sách việc đơn giản hóa sau phản biện](#đơn-giản-hóa-toàn-bộ-mã-nguồn). Các việc Phase A/B bên dưới thuộc đợt chuyển đổi trước.
@@ -399,3 +401,44 @@ Rà diff, tệp sinh ra, test và tài liệu đang được dùng. Đối chi�
 - Bản build hiện dùng một chỉ mục và 28 gói VietSyllables, tổng 76.593.953 byte. 177 khóa đánh vần tra trực tiếp vào dữ liệu đó. 13 khóa đang chờ mẫu.
 - Chrome qua kiểm tra cài mới và đánh vần tiếng `trường` sau khi mở lại khi ngắt mạng. `npm test` đạt 107 ca, gồm độ phủ 177 khóa và giải mã trực tiếp từ gói. `npm run build` thành công. Cả 12.086 đoạn MP3 trong gói có SHA-256 trùng tệp nguồn.
 - Còn cần thử nâng cấp qua đúng bản đang phục vụ ở đích phát hành, ngắt tải và thử thiếu dung lượng khi còn tab cũ, cùng kiểm tra Safari hoặc thiết bị dùng tại chung khảo. Kết quả Chrome hiện tại thuộc bản preview cục bộ.
+
+
+---
+
+# Kế hoạch tái cấu trúc nền tảng, Khay ghép vần & Font Mali
+
+> **Nhánh triển khai:** `chore/restructure-foundation-and-phonics-ui`
+
+## Phase 1: Làm Sạch Working Tree & Tách Hồ Sơ KHKT
+- [x] **Task 1:** Tạo nhánh `chore/restructure-foundation-and-phonics-ui`, chuyển toàn bộ tài liệu KHKT sang `khkt-docs/`, dọn rác tạm (`~$*`, `__pycache__/`, file âm thanh lẻ), cập nhật `.gitignore` và gỡ tracking `*.tsbuildinfo`.
+- [x] **Task 2:** Gỡ `raw-audio/*.mp3` (giữ `manifest.json` & `pending-rimes.json`), `public/audio/sprite-main.*`, `audio-map.json`, `core_audio_modules.md`, `docs/cong_nghe_va_thuat_toan_noi_bat.md`, 4 script mastering cũ, thư mục rỗng (`src/core/ocr/`, `src/components/audio/`) và lệnh chết trong `package.json`.
+
+### Checkpoint 1
+- [x] Working tree sạch, `npm test` (107/107) & `npm run build` PASS.
+
+## Phase 2: Chuẩn Hóa Context Rules File & Đồng Bộ Docs/ADRs
+- [ ] **Task 3:** Tạo `AGENTS.md` ở root (< 120 dòng) và cập nhật `tasks/plan.md`, `tasks/todo.md`.
+- [ ] **Task 4:** Viết `ADR-006` (kho 28 gói VietSyllables thống nhất) & `ADR-007` (bỏ OCR, ưu tiên văn bản) và cập nhật trạng thái `ADR-001`, `ADR-002`, `ADR-003`.
+- [ ] **Task 5:** Cập nhật `SPEC.md` (v3.0.0), sửa broken link & sơ đồ `docs/architecture.md`, gắn banner ngữ cảnh cho `docs/bao_cao_giai_phap_cong_nghe.md` & `danh_muc_am_thanh_lop_1.md`.
+
+### Checkpoint 2
+- [ ] Context & tài liệu đồng bộ một nguồn sự thật.
+
+## Phase 3: Nối Lại Thẻ Vần (`RimeCard`) & Khay Ghép Vần (`SoundBlendingTray`)
+- [ ] **Task 6:** Nối tab `Bảng Vần` (`RimeCard` theo 4 họ vần) vào `AlphabetLearningPage.tsx` (TDD: thêm test trước, giữ UI contract, `min-h-[48px]`, `onError` ở `LessonPlayer.playBlend`).
+- [ ] **Task 7:** Nối tab `Khay Ghép Vần` (`SoundBlendingTray`) vào `AlphabetLearningPage.tsx` (giữ top nav 2 nút ở `App.tsx`, thêm test tích hợp và cập nhật `README.md`).
+
+### Checkpoint 3
+- [ ] `Bảng Chữ Cái` có đủ 4 tab hoạt động, `npm test` & `npm run build` PASS.
+
+## Phase 4: Nâng Cấp Font Chữ Sang `Mali` (Self-Hosted Offline)
+- [ ] **Task 8:** Cài `@fontsource/mali` (chỉ bộ `vietnamese` + `latin`, weights `400/500/600/700`), cập nhật `src/main.tsx`, `src/index.css`, `tailwind.config.js`, đảm bảo `dist/sw.js` precache đủ `.woff2`.
+- [ ] **Task 9:** Kiểm thử trình duyệt & Offline Cold-Reload trên `npm run preview`, hoàn thiện cập nhật `tasks/todo.md`.
+
+### Checkpoint 4
+- [ ] Đợt tái cấu trúc hoàn tất sạch sẽ, sẵn sàng phát triển tiếp & chuẩn bị demo KHKT.
+
+## Phase 5: Kế Hoạch Cũ Chưa Chốt Sổ *(Backlog Chuẩn Bị Demo KHKT & Phát Hành)*
+- [ ] **Task 10 (Phase A/B & Mục 8 cũ):** Thẩm âm thực tế & kiểm thử đầy đủ trên **Mobile / iOS Safari / máy demo KHKT** (27 âm đầu, 6 dấu thanh, 4 bài SGK, 8 mức tốc độ `0.5x–1.2x`, `Bảng Vần`, `Khay Ghép Vần`); đánh giá thực tế 10 mẫu ngắn nhạy cảm (`óc`, `ích`...).
+- [ ] **Task 11 (Mục 8 cũ):** Kiểm chứng phát hành & nâng cấp ngoại tuyến trên **host thật (GitHub Pages / Vercel)**: build từ checkout sạch có `AUDIO_PACKS_ARCHIVE_URL` / GitHub Release, thử nâng cấp khi mở 2 tab, ngắt mạng giữa chừng, mô phỏng `QuotaExceededError`, và diễn tập rollback.
+- [ ] **Task 12 (Backlog chủ động hoãn):** Bổ sung **13 khóa đánh vần còn thiếu** (`pendingKeys.ts` / `raw-audio/pending-rimes.json`) và xử lý **10 mẫu âm ngắn nhạy cảm** nếu Task 10 cho thấy cần cải thiện.

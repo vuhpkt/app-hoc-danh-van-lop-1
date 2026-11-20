@@ -1,3 +1,5 @@
+> **Kế hoạch hiện hành (2026-11-20):** [Kế hoạch tái cấu trúc nền tảng, Khay ghép vần & Font Mali](#kế-hoạch-tái-cấu-trúc-nền-tảng-khay-ghép-vần--font-mali). Các mục Phase A/B và đơn giản hóa bên dưới lưu lại lịch sử các đợt chuyển đổi trước.
+
 # Implementation Plan: Thay Thế Toàn Bộ Âm Thanh Sang Bộ `vietsyllables.com` (Phase A + Phase B)
 
 > Bản đang xem xét là [kế hoạch đơn giản hóa sau phản biện](#kế-hoạch-đơn-giản-hóa-toàn-bộ-mã-nguồn). Các mục Phase A/B bên dưới ghi lại quá trình chuyển đổi trước đây.
@@ -100,3 +102,25 @@ Giữ mục tiêu cài toàn bộ 12.086 tiếng để học ngoại tuyến. Đ
 Nghiệm thu bằng cả bài thử giao diện và rà mã. Ghi cụ thể các mô-đun, phụ thuộc, lệnh và đường gọi đã hợp nhất hoặc gỡ. Người đọc mã có thể lần theo một đường từ bài nhập đến công thức và âm phát ra ở hai màn công khai. Bài cũ mở lại được. Bản đã cài phát được khi ngắt mạng, kể cả sau một lần cập nhật thất bại. Ở lần kiểm tra đường cơ sở trước, 50 ca tập trung đạt và một ca tải archive trong bộ test đầy đủ gặp lỗi kết nối localhost trong sandbox. Chạy lại và ghi rõ điều kiện của lần nghiệm thu.
 
 Danh sách việc và điều kiện nghiệm thu nằm ở phần **Đơn giản hóa toàn bộ mã nguồn** trong `tasks/todo.md`.
+
+
+---
+
+# Kế hoạch tái cấu trúc nền tảng, Khay ghép vần & Font Mali
+
+> **Trạng thái:** Đang triển khai trên nhánh `chore/restructure-foundation-and-phonics-ui` (bắt đầu 2026-11-20).
+
+## Mục tiêu & Quyết định kiến trúc
+- **Kho âm thanh chuẩn lâu dài:** Giữ nguyên **28 gói VietSyllables MP3 gốc** (12.086 tiếng, 76.593.953 bytes) + 1 chỉ mục + `LessonPlayer`/`AudioLibrary`; gỡ `sprite-main.*`, `audio-map.json`, `raw-audio/*.mp3` và 4 script mastering cũ (giữ `raw-audio/manifest.json`, `raw-audio/pending-rimes.json` cho test và bổ sung 13 khóa thiếu sau này).
+- **Tách hồ sơ KHKT:** Gom toàn bộ `.docx`, `.pdf`, script Python và thư mục ảnh vào `khkt-docs/` (gitignored).
+- **Bỏ hẳn OCR:** Chỉ giữ nhập văn bản trực tiếp và tương thích ngược bài đã lưu trong `localStorage`.
+- **Nối lại Bảng Vần & Khay Ghép Vần:** Giữ top nav 2 nút (`Bé Đọc` | `Bảng Chữ Cái`); nối `RimeCard` và `SoundBlendingTray` thành tab con trong `Bảng Chữ Cái` (`29 Chữ Cái` | `11 Âm Ghép` | `Bảng Vần` | `Khay Ghép Vần`).
+- **Font `Mali` self-hosted offline:** Nạp `.woff2` (`400/500/600/700`) qua `@fontsource/mali` (bộ `vietnamese` + `latin`), precache offline qua Workbox (`src/sw.ts`).
+- **Backlog kế hoạch cũ:** Gom phần thẩm âm Safari/iPad, kiểm thử host thật (nâng cấp 2 tab, `QuotaExceededError`, rollback) và 13 khóa thiếu / 10 mẫu ngắn vào Phase 5 để thực hiện trước khi mang đi demo KHKT.
+
+## Lộ trình theo Phase
+1. **Phase 1 (Tasks 1–2):** Tạo nhánh ngắn ngày, tách `khkt-docs/`, gỡ tracking `*.tsbuildinfo`, xóa tàn dư Sprite/Zalo/script cũ.
+2. **Phase 2 (Tasks 3–5):** Tạo `AGENTS.md`, chốt sổ `tasks/plan.md` & `tasks/todo.md`, thêm `ADR-006` & `ADR-007` (supersede `ADR-001..003`), đồng bộ `SPEC.md` (v3.0.0) & `docs/architecture.md`.
+3. **Phase 3 (Tasks 6–7):** Nối `RimeCard` (`Bảng Vần`) và `SoundBlendingTray` (`Khay Ghép Vần`) vào `AlphabetLearningPage.tsx` theo TDD.
+4. **Phase 4 (Tasks 8–9):** Tích hợp font `Mali` self-hosted offline và kiểm chứng runtime/Cold-Reload offline trên `npm run preview`.
+5. **Phase 5 (Tasks 10–12 — Hậu tái cấu trúc / Trước demo KHKT):** Thẩm âm Safari/iPad/máy thi, kiểm chứng deploy & nâng cấp 2 tab trên host thật, và bổ sung 13 khóa thiếu / rà 10 mẫu ngắn nếu cần.
