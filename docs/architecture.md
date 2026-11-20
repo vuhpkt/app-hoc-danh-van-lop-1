@@ -1,12 +1,6 @@
 # Kiến Trúc Hệ Thống (System Architecture Guide)
 
-> Tài liệu lưu lại kiến trúc trước khi hợp nhất kho âm. Xem [luồng kỹ thuật đang dùng](../README.md#luồng-kỹ-thuật).
-
-Tài liệu này cung cấp bức tranh toàn cảnh về kiến trúc kỹ thuật của **App Học Đánh Vần Tiếng Việt Lớp 1**, phục vụ cho các kỹ sư mới hoặc khi bạn quay lại bảo trì/mở rộng dự án sau 6 tháng.
-
-> [!NOTE]
-> Để tìm hiểu chi tiết các công nghệ chuyên sâu và thuật toán nâng cao (WSOLA Time-Stretching thuần TypeScript, Biquad Parametric EQ, Động cơ ngữ âm 5 bước SGK, Tối ưu hóa Web Audio & RAM), vui lòng tham khảo:
-> 👉 **[Tài Liệu Các Công Nghệ & Thuật Toán Nổi Bật](file:///d:/Workspace/web_apps/app_hoc_danh_van/docs/cong_nghe_va_thuat_toan_noi_bat.md)**
+> Tài liệu này phản ánh kiến trúc hợp nhất đang dùng (28 gói VietSyllables offline, bỏ Sprite & Zalo TTS & OCR). Xem thêm [luồng kỹ thuật tóm tắt](../README.md#luồng-kỹ-thuật), [ADR-006](./decisions/ADR-006-unified-offline-vietsyllables-audio-library.md) và [ADR-007](./decisions/ADR-007-text-first-lesson-input-and-ocr-removal.md).
 
 ---
 
@@ -14,149 +8,103 @@ Tài liệu này cung cấp bức tranh toàn cảnh về kiến trúc kỹ thu�
 
 ```mermaid
 graph TD
-    subgraph UI_Layer["1. Lớp Giao Diện Người Dùng (UI & Presentation Layer)"]
-        KLP["KidLearningPage.tsx<br/>(Quản lý trạng thái bài học & Karaoke)"]
-        KRB["KidReaderBoard.tsx<br/>(Trang sách giấy ngà #FAF8F5)"]
-        WB["WordBubble.tsx<br/>(Thẻ từ gỗ nam châm xúc giác)"]
-        KCB["KidControlBar.tsx<br/>(Dock điều khiển nổi: Play/Speed/Mode)"]
-        PBM["PhonicsBadgeModal.tsx<br/>(Modal bóc tách 3 màu pastel)"]
-        PLM["ParentLessonModal.tsx<br/>(Modal nạp bài 2-in-1: Text + OCR)"]
+    subgraph App_Shell["1. Khởi Tạo & App Shell Offline"]
+        APO["AudioPreloadOverlay.tsx<br/>(Chặn vào app tới khi IndexedDB + SW sẵn sàng)"]
+        SW["src/sw.ts + Workbox<br/>(Precache App Shell, font Mali .woff2 & chỉ mục)"]
+        ABL["AudioBundleLoader.ts<br/>(Tải 28 gói .bin, xác minh SHA-256 & byteLength)"]
     end
 
-    subgraph Core_Phonics["2. Động Cơ Ngữ Âm (Phonics Core Engine)"]
-        TOK["tokenizeVietnameseText()<br/>(Tách từ, dấu câu, giữ ngắt dòng \n)"]
-        DEC["decomposeVietnameseWord()<br/>(Bóc tách Âm đầu, Vần, Thanh)"]
-        FORM["generateSpellingFormula()<br/>(Sinh công thức sư phạm chuẩn SGK)"]
+    subgraph UI_Layer["2. Lớp Giao Diện Người Dùng (Montessori UI)"]
+        KLP["KidLearningPage.tsx<br/>(Màn hình Bé Đọc & Karaoke 5 bước)"]
+        ALP["AlphabetLearningPage.tsx<br/>(29 Chữ Cái | 11 Âm Ghép | Bảng Vần | Khay Ghép Vần)"]
+        PLM["ParentLessonModal.tsx<br/>(Nạp/dán văn bản bài đọc, tương thích bài cũ)"]
     end
 
-    subgraph Audio_Pipeline["3. Động Cơ Âm Thanh 3 Tầng (Audio Pipeline)"]
-        SM["SpriteManager.ts<br/>(Bộ điều phối âm thanh & Cache-Busting)"]
-        ASP["AudioSpritePlayer.ts<br/>(Bộ phát âm thanh cấp cao: Karaoke / Đánh vần)"]
-        WAE["WebAudioEngine.ts<br/>(Quản lý AudioContext & AudioBufferSourceNode)"]
-        DSP["AudioDspProcessor.ts<br/>(Cắt khoảng lặng, Hann Window, Biquad EQ)"]
-        ACS["AudioCacheService.ts<br/>(Bộ nhớ đệm RAM & IndexedDB v_synced_v4_)"]
-        ZTC["ZaloTtsClient.ts<br/>(Gọi API Zalo AI TTS khi gặp từ mới)"]
+    subgraph Core_Phonics["3. Động Cơ Ngữ Âm Thuần Khiết (Phonics Core)"]
+        TOK["tokenizeVietnameseText()<br/>(Tách từ, dấu câu, bảo toàn ngắt dòng \n)"]
+        DEC["decomposeVietnameseWord() & generateSpellingFormula()<br/>(Bóc tách Âm đầu - Vần - Thanh chuẩn SGK)"]
     end
 
-    subgraph Storage_Assets["4. Kho Dữ Liệu & Tài Nguyên Tĩnh (Assets & Storage)"]
-        MAS["Master Audio Sprite<br/>(sprite-main.mp3 / webm + audio-map.json)"]
-        IDB[("IndexedDB Storage<br/>(Audio Cache WAV 16-bit PCM)")]
-        G1L["grade1Lessons.ts<br/>(4 bài đọc mẫu chuẩn SGK)"]
+    subgraph Audio_Pipeline["4. Một Bộ Phát & Một Kho Âm Thanh"]
+        LP["LessonPlayer.ts<br/>(Điều phối phát trơn, đánh vần, ghép vần, AbortController)"]
+        AL["AudioLibrary.ts<br/>(Tra 12.086 tiếng, 177 khóa thành phần, 13 khóa pending)"]
+        DSP["AudioDspProcessor.ts<br/>(WSOLA 2.0 runtime 8 mức tốc độ 0.5x–1.2x)"]
+        WAE["WebAudioEngine.ts<br/>(1 AudioContext duy nhất & fade-in/out êm)"]
+        ACS["AudioCacheService.ts<br/>(IndexedDB v2 store audio_packs)"]
     end
 
-    %% UI Connections
-    KLP --> KRB
-    KRB --> WB
-    KLP --> KCB
-    KLP --> PBM
+    APO --> ABL --> ACS
+    APO --> SW
+    KLP --> TOK --> DEC
+    KLP --> LP
+    ALP --> LP
     KLP --> PLM
-
-    %% UI to Core
-    KLP --> TOK
-    PBM --> DEC
-    DEC --> FORM
-
-    %% UI to Audio
-    KLP --> ASP
-    ASP --> SM
-    SM --> MAS
-    SM --> ACS
-    ACS --> IDB
-    SM -.->|Khi thiếu từ| ZTC
-    ZTC --> DSP
-    DSP --> ACS
-    ASP --> WAE
+    LP --> AL --> ACS
+    LP --> DSP --> WAE
 ```
 
 ---
 
 ## 2. Luồng Phát Âm Thanh Chi Tiết (Audio Playback Flow)
 
-Khi người dùng nhấn vào một từ hoặc nhấn nút **Phát Toàn Bài (Play)**, chu trình diễn ra như sau:
-
 ```mermaid
 sequenceDiagram
     autonumber
     actor User as Bé / Phụ Huynh
-    participant Board as KidReaderBoard / WordBubble
-    participant Player as AudioSpritePlayer
-    participant Sprite as SpriteManager
-    participant Cache as AudioCacheService
+    participant UI as KidLearningPage / AlphabetLearningPage
+    participant Player as LessonPlayer
+    participant Lib as AudioLibrary
+    participant IDB as AudioCacheService (IDB v2)
+    participant DSP as AudioDspProcessor (WSOLA)
     participant WebAudio as WebAudioEngine
-    participant Remote as Zalo AI TTS API
 
-    User->>Board: Chạm vào thẻ từ "trường"
-    Board->>Player: playWordPhonicsSequence(word, 'fluent')
-    Player->>Sprite: resolveAudioToken("trường")
-    
-    alt Trường hợp 1: Có sẵn trong Master Audio Sprite (99% từ SGK)
-        Sprite->>Sprite: Tra bảng audio-map.json lấy start, duration
-        Sprite->>WebAudio: playAudioBufferSlice(masterBuffer, start, duration)
-        WebAudio-->>User: Âm thanh phát tức thì (< 15ms)
-    else Trường hợp 2: Có trong IndexedDB Cache (Từ đã từng tải)
-        Sprite->>Cache: getAudio("tu__custom")
-        Cache-->>Sprite: Trả về AudioBuffer đã giải mã
-        Sprite->>WebAudio: playBuffer(customBuffer)
-        WebAudio-->>User: Âm thanh phát ngay (< 20ms)
-    else Trường hợp 3: Từ hoàn toàn mới do phụ huynh vừa nhập
-        Sprite->>Remote: fetchAudio(word, speed=0.8)
-        Remote-->>Sprite: Trả về MP3 ArrayBuffer
-        Sprite->>Sprite: Giải mã PCM + Chạy AudioDspProcessor (Cắt lọc, EQ, Hann)
-        Sprite->>Cache: Lưu vào IndexedDB dưới dạng WAV PCM
-        Sprite->>WebAudio: playBuffer(processedBuffer)
-        WebAudio-->>User: Âm thanh phát ra mượt mà
+    User->>UI: Chạm thẻ từ / bấm Phát / Ghép vần
+    UI->>Player: playSample() / playLesson() / playBlend()
+    Player->>Lib: loadAudioIndex() & resolveLearningSample(label, options)
+
+    alt Key nằm trong PENDING_COMPONENT_KEYS hoặc silent step
+        Lib-->>Player: Trả về null (bỏ qua im lặng, không kêu beep)
+        Player-->>UI: Vẫn highlight bước tiếp theo mượt mà
+    else Tìm thấy trong syllables-index (12.086 tiếng / 177 khóa)
+        Lib-->>Player: Trả về { p, o, l } (pack index, offset, length)
+        Player->>Player: Kiểm tra LRU cache (tối đa 100 base buffers)
+        opt Chưa có trong RAM
+            Player->>IDB: readSample() cắt đúng slice MP3 từ pack_*.bin
+            IDB-->>Player: ArrayBuffer MP3 gốc 44.1kHz
+            Player->>WebAudio: decodeAudioData(bytes)
+        end
+        opt Tốc độ != 1.0x (0.5x–1.2x)
+            Player->>DSP: stretchAudioBufferForSpeed(base, ctx, speed)
+        end
+        Player->>WebAudio: playBuffer() với GainNode fade 8ms
+        WebAudio-->>User: Phát âm thanh tự nhiên, đồng bộ highlight
     end
 ```
 
 ---
 
-## 3. Kiến Trúc Từng Phân Hệ Cốt Lõi
+## 3. Các Phân Hệ Cốt Lõi
 
 ### 3.1. Phân Hệ Ngữ Âm (`src/core/parser/vietnamesePhonics.ts`)
-Là trái tim của ứng dụng, hoàn toàn độc lập với UI:
-* **`tokenizeVietnameseText(rawText: string): Token[]`**:
-  * Chuyển đổi một bài đọc phức tạp thành danh sách các token: từ ngữ (`word`), dấu ngắt câu (`punctuation`), và ngắt dòng (`newline`).
-  * Giúp các bài thơ 4 chữ, 5 chữ giữ trọn vẹn nhịp điệu và không bị xô lệch vị trí.
-* **`decomposeVietnameseWord(word: string): PhonicsBreakdown`**:
-  * Phân rã từ thành 3 thành phần ngữ âm:
-    * `initial`: Phụ âm đầu (hoặc rỗng nếu từ bắt đầu bằng nguyên âm).
-    * `rime`: Vần (được chuẩn hóa về thanh ngang).
-    * `tone`: 1 trong 6 dấu thanh (`ngang`, `huyen`, `sac`, `hoi`, `nga`, `nang`).
-* **`generateSpellingFormula(...)`**:
-  * Áp dụng quy tắc sư phạm Bộ GD&ĐT: Tự động chèn bước đệm thanh sắc cho các vần khép tắc $p, t, c, ch$ đi với thanh nặng.
+Hoàn toàn độc lập với UI và âm thanh:
+- **`tokenizeVietnameseText(rawText)`**: Tách từ, dấu câu độc lập và giữ nguyên token `newline` cho bài thơ.
+- **`decomposeVietnameseWord(word)`** & **`generateSpellingFormula(...)`**: Bóc tách âm đầu, vần, thanh theo quy tắc SGK Kết Nối Tri Thức (gồm xử lý vần khép tắc $p, t, c, ch$, biến thể `c/k/qu`, `g/gh`, `ng/ngh`, `gi`).
 
-### 3.2. Phân Hệ Âm Thanh (`src/core/audio/`)
-* **[`SpriteManager.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/SpriteManager.ts)**:
-  * Singleton quản lý tải và giải mã file Master Sprite `sprite-main.mp3` và `audio-map.json`.
-  * Quản lý hằng số `SPRITE_VERSION = 'v4.2.0'` để kích hoạt tính năng **Cache-Busting** qua tham số query URL, ngăn chặn triệt để tình trạng trình duyệt lưu cache file âm thanh cũ.
-  * Bản đồ ánh xạ `TOKEN_TO_SPRITE_KEY_MAP`: Chuyển đổi từ vựng hiển thị sang key tương ứng trong sprite (ví dụ `'em' -> 'tu__em'`, `'lo' -> 'tu__lo'`, `'hỏi' -> 'tu__hoi'`).
-* **[`AudioDspProcessor.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/AudioDspProcessor.ts)**:
-  * Khử tiếng nổ MP3 Header bằng cách làm sạch 64 mẫu đầu tiên.
-  * Cắt khoảng lặng thông minh với **50ms pre-roll** và **140ms decay-tail**.
-  * Biquad Peaking EQ (tăng ấm áp 220Hz, giảm chói 3.6kHz).
-  * Hann Windowing 12ms triệt tiêu xung kích điện.
-* **[`AudioSpritePlayer.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/AudioSpritePlayer.ts)**:
-  * Quản lý tiến trình đọc trơn (Karaoke) và tiến trình đánh vần tuần tự.
-  * Tự động tính toán khoảng dừng giữa các từ (`silenceGap`) tùy theo chế độ tốc độ Thỏ (0.8x) hay Rùa (0.6x) và dừng lâu hơn tại dấu chấm, dấu phẩy.
-  * Dừng dứt khoát trong 3ms khi người dùng nhấn nút Stop (không để lại âm thanh dư thừa).
+### 3.2. Phân Hệ Kho Âm & Phát Âm (`src/core/audio/`)
+- **[`AudioBundleLoader.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/AudioBundleLoader.ts)** & **[`AudioCacheService.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/AudioCacheService.ts)**: Quản lý Preload Gate, kiểm tra `SHA-256` & `byteLength` của 28 gói `.bin`, lưu bền vững vào IndexedDB v2 (`audio_packs`), xử lý `onblocked` / `QuotaExceededError`.
+- **[`AudioLibrary.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/AudioLibrary.ts)**: Nạp chỉ mục `syllables-index.<hash>.json` (kiểm tra hash), ánh xạ 177 khóa thành phần từ `componentSyllables.ts`, hỗ trợ chuẩn hóa dấu cũ/mới (`vietnameseToneNormalize.ts`) và cắt đúng đoạn byte cần phát qua `readSample`.
+- **[`LessonPlayer.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/LessonPlayer.ts)**: Một trình phát duy nhất cho bài đọc, bước đơn, bảng chữ cái, bảng vần và khay ghép vần. Dùng `AbortController` để lượt phát mới hoặc nút Dừng hủy ngay lượt giải mã/phát đang chờ, kết hợp bộ đệm LRU (100 `buffers`, 80 `stretched`).
+- **[`AudioDspProcessor.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/AudioDspProcessor.ts)**: WSOLA 2.0 thuần TypeScript hỗ trợ 8 mức tốc độ (`0.5x–1.2x`), bảo toàn cao độ giọng đọc.
+- **[`WebAudioEngine.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/core/audio/WebAudioEngine.ts)**: Duy trì duy nhất 1 `AudioContext` và mở khóa audio trên trình duyệt di động.
 
-### 3.3. Phân Hệ Giao Diện Bé Học (`src/components/kid/`)
-* **[`KidLearningPage.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/pages/KidLearningPage.tsx)**:
-  * Giữ state trung tâm của ứng dụng: bài học hiện tại, danh sách token, chỉ số từ đang được đọc (`activeTokenIndex`), trạng thái đang phát (`isPlaying`), tốc độ đọc (`playbackSpeed`), chế độ đọc (`readingMode`).
-  * Lưu trạng thái bài học gần nhất vào `localStorage` để bé mở lại là học được ngay.
-* **[`KidReaderBoard.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/kid/KidReaderBoard.tsx)**:
-  * Hiển thị trang sách giấy ngà `#FAF8F5`.
-  * Render các dòng thơ hoặc đoạn văn, tự động gom nhóm các từ thành dòng dựa trên token `newline`.
-* **[`WordBubble.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/kid/WordBubble.tsx)**:
-  * Khối gỗ nam châm xúc giác đại diện cho từng từ.
-  * Hỗ trợ 2 cử chỉ tương tác:
-    * **Chạm nhanh (Click):** Phát âm thanh đọc trơn hoặc mở đánh vần.
-    * **Nhấn vào icon kính lúp / Chạm lâu:** Mở bảng bóc tách ngữ âm 3 màu pastel.
+### 3.3. Phân Hệ Giao Diện (`src/pages/` & `src/components/`)
+- **[`KidLearningPage.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/pages/KidLearningPage.tsx)**: Màn hình đọc bài (4 bài mẫu + bài phụ huynh nhập qua [`ParentLessonModal.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/parent/ParentLessonModal.tsx)), sân khấu Karaoke [`PhonicsKaraokeStage.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/kid/PhonicsKaraokeStage.tsx), modal bóc tách 3 màu [`PhonicsBadgeModal.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/kid/PhonicsBadgeModal.tsx) và thanh điều khiển [`KidControlBar.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/shared/KidControlBar.tsx).
+- **[`AlphabetLearningPage.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/pages/AlphabetLearningPage.tsx)**: Màn hình 4 tab (`29 Chữ Cái`, `11 Âm Ghép`, `Bảng Vần` với [`RimeCard.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/alphabet/RimeCard.tsx), và `Khay Ghép Vần` với [`SoundBlendingTray.tsx`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/components/alphabet/SoundBlendingTray.tsx)).
 
 ---
 
-## 4. Quản Lý Bộ Nhớ & Tối Ưu Hiệu Năng (Performance & Memory)
+## 4. Quản Lý Bộ Nhớ & Offline PWA
 
-1. **Một AudioContext Duy Nhất (Single Context Pattern):** Toàn bộ ứng dụng chia sẻ duy nhất một `AudioContext` thông qua `WebAudioEngine`. Tránh lỗi rò rỉ bộ nhớ hoặc bị trình duyệt chặn phát âm thanh (Autoplay Policy).
-2. **Giải mã một lần vào RAM:** File `sprite-main.mp3` (1020KB) sau khi giải mã chiếm $\sim 15\text{MB}$ RAM AudioBuffer. Mọi thao tác cắt đoạn phát đều là tham chiếu con trỏ thời gian (Offset Pointer), không nhân bản dữ liệu, tiêu tốn 0% CPU khi chuyển từ.
-3. **Lazy-Load OCR Model:** Thư viện `tesseract.js` và model ngôn ngữ chỉ được nạp khi phụ huynh mở tab quét ảnh, giữ dung lượng bundle ban đầu siêu nhẹ.
+1. **Một `AudioContext` duy nhất:** Tránh rò rỉ tài nguyên và lỗi Autoplay Policy trên iOS/Android.
+2. **Giải mã theo nhu cầu (On-demand Slice Decoding):** Không giải mã toàn bộ 73 MiB âm thanh vào RAM cùng lúc; `LessonPlayer` giữ tối đa 100 clip gốc và 80 clip đã kéo giãn trong RAM.
+3. **Phân tách tầng lưu trữ Offline:** Service Worker ([`src/sw.ts`](file:///d:/Workspace/web_apps/app_hoc_danh_van/src/sw.ts)) precache App Shell (HTML/JS/CSS, font `Mali` `.woff2`) và file chỉ mục `syllables-index.<hash>.json`, còn 28 gói `.bin` (~73,05 MiB) được quản lý bền vững trong IndexedDB v2.

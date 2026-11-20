@@ -1,257 +1,189 @@
 # SPEC-01: Ứng Dụng Học Đọc & Đánh Vần Tiếng Việt Lớp 1 (Kết Nối Tri Thức)
 
-> **Trạng thái:** DRAFT FOR APPROVAL  
-> **Phiên bản:** 2.0.0  
+> **Trạng thái:** ACTIVE BASELINE (Đồng bộ với kiến trúc hợp nhất)  
+> **Phiên bản:** 3.0.0  
+> **Ngày cập nhật:** 2026-11-20  
 > **Chuẩn sư phạm:** SGK Tiếng Việt 1 - Bộ "Kết Nối Tri Thức Với Cuộc Sống"  
-> **Mục tiêu triển khai:** Ứng dụng Web/PWA tối ưu cho bé tự học và phụ huynh nạp bài trên máy tính bảng / điện thoại / máy tính; kiến trúc Service Layer sẵn sàng cắm Backend Server khi mở rộng.
+> **Mục tiêu triển khai:** Ứng dụng Web/PWA chạy 100% offline sau lần tải kho âm đầu tiên; hỗ trợ trẻ luyện đọc trơn, đánh vần và học chữ cái/âm ghép/vần trên máy tính bảng, điện thoại và máy tính.
 
 ---
 
 ## 1. Objective (Mục Tiêu & Bối Cảnh)
 
-### 1.1 Bối Cảnh & Vấn Đề Thực Tế
-- Bé lớp 1 (6 tuổi) cần luyện đọc và đánh vần bài tập đọc về nhà mỗi ngày theo sách giáo khoa mới.
-- Các ứng dụng trước đây hoặc dự án dở dang gặp các hạn chế nghiêm trọng:
-  1. **Âm thanh khô cứng:** Chế độ đọc từng từ phát âm gượng gạo, giật cục; thuật toán cắt lọc DSP client-side cắt quá gắt làm mất phụ âm đầu/đuôi và mất độ ngân tự nhiên của giọng đọc.
-  2. **Lỗi hiển thị thơ:** Bộ tách từ (`tokenizeVietnameseText`) nuốt mất ký tự xuống dòng `\n`, biến các bài thơ 4 chữ, 5 chữ ngắn thành một đoạn văn xuôi dài, đồng thời dính liền dấu chấm/phẩy vào chữ.
-  3. **Bất tiện cho phụ huynh:** Chưa có khung nhập/dán văn bản trực tiếp (khi cô giáo gửi bài qua tin nhắn), chỉ có nút quét ảnh OCR.
-  4. **Kiến trúc chưa module hóa:** Chưa có lớp trừu tượng (Service Layer) để khi cần kết nối Server Backend (Node.js/Python) thì không phải viết lại UI.
+### 1.1 Bối Cảnh & Vấn Đề Giải Quyết
+- Trẻ lớp 1 (6 tuổi) cần luyện đọc trơn và đánh vần bài tập đọc theo đúng quy tắc sư phạm (bao gồm quy tắc vần khép tắc $p, t, c, ch$, đọc theo âm `"bờ"`, `"cờ"`, `"k"` đọc `"ca"`).
+- Kiến trúc hợp nhất hiện tại giải quyết triệt để các hạn chế của phiên bản v2 trước đây:
+  1. **Thay thế kiến trúc 2 tầng cũ (Master Sprite + Zalo TTS online) bằng 1 kho VietSyllables duy nhất (28 gói, 12.086 âm tiết):** Không còn phụ thuộc mạng hay API TTS bên thứ ba khi phụ huynh nhập bài mới.
+  2. **Loại bỏ nhánh OCR nặng (`tesseract.js`):** Giữ luồng nạp bài tối giản bằng dán/nhập văn bản trực tiếp (vẫn mở lại được bài OCR đã lưu trước đó trong `localStorage`).
+  3. **Mở rộng học liệu trong `Bảng Chữ Cái`:** Đầy đủ `29 Chữ Cái`, `11 Âm Ghép`, `Bảng Vần` (`RimeCard`) và `Khay Ghép Vần` (`SoundBlendingTray`) dùng chung một bộ phát `LessonPlayer`.
+  4. **Typography thân thiện lớp 1:** Sử dụng font `Mali` self-hosted offline (chữ `a`, `g` một tầng, dấu tiếng Việt chồng tầng rõ ràng).
 
 ### 1.2 Giải Pháp Cốt Lõi
-Xây dựng ứng dụng **Gia sư Đánh vần Tương tác Thông minh** cho gia đình:
-1. **Phụ huynh nạp bài 2 trong 1:** Dán/gõ nhanh văn bản bài học hoặc chụp ảnh trang sách qua In-Browser OCR, có khung rà soát sửa lỗi (`TextProofreader`) trước khi kích hoạt bài cho bé.
-2. **Giao diện học tập trực quan cho bé 6 tuổi:**
-   - **Bảng đọc chữ lớn:** Typography $\ge 32\text{px}$, hiển thị chuẩn từng dòng thơ, khổ thơ; dấu câu tách rời rõ ràng.
-   - **Tương tác 1-chạm:** Bé chạm vào bất kỳ từ nào sẽ mở popup phóng to bóc tách 3 màu: `[Âm đầu - Xanh]` + `[Vần - Cam]` + `[Thanh - Đỏ/Tím]` và phát âm thanh đánh vần chuẩn sư phạm.
-   - **Chế độ Karaoke đồng bộ:** Vệt sáng nhảy chính xác theo nhịp đọc của từng từ theo thời gian thực (60fps).
-3. **Bộ máy Âm thanh Tự nhiên & DSP Mềm Mại:**
-   - Tận dụng kho 225 clip Audio Sprite Master chuẩn sư phạm đã đóng gói.
-   - Thuật toán DSP cải tiến với khoảng an toàn đầu (pre-roll 25ms), đuôi ngân tự nhiên (reverb decay tail 80ms) và micro fade 8ms, triệt tiêu hoàn toàn cảm giác cụt tiếng và khô cứng.
-   - Cơ chế ngắt dứt khoát khi bấm Dừng (Stop) mà không để lại tác vụ nền chạy ngầm.
-4. **Kiến trúc Service Layer sẵn sàng cắm Backend:** Tách bạch các interface `IAudioStorage` và `ITtsService`. Hiện tại chạy 100% Client-side (IndexedDB + Zalo Client), tương lai chỉ cần trỏ sang Backend API mà không cần sửa đổi giao diện.
+1. **Kho âm thanh 28 gói VietSyllables offline-first ([ADR-006](./docs/decisions/ADR-006-unified-offline-vietsyllables-audio-library.md)):**
+   - 12.086 tệp MP3 gốc 44.1kHz (76.593.953 bytes, không re-encode) đóng gói vào 28 tệp `.bin` theo chữ cái đầu + 1 chỉ mục `syllables-index.<hash>.json`.
+   - `AudioBundleLoader` + `AudioCacheService` (IndexedDB v2 `audio_packs`) + Service Worker (`src/sw.ts`) kiểm tra `Content-Type`, `byteLength`, `SHA-256` trước khi mở khóa vào app qua `AudioPreloadOverlay`.
+   - 177 khóa thành phần hoạt động (`componentSyllables.ts`), hỗ trợ chuẩn hóa dấu kiểu cũ/mới (`vietnameseToneNormalize.ts`). 13 khóa chờ mẫu (`pendingKeys.ts`) được đánh dấu rõ trên UI và bỏ qua im lặng khi phát.
+2. **Động cơ ngữ âm thuần khiết ([ADR-004](./docs/decisions/ADR-004-vietnamese-phonics-deterministic-parser.md)):**
+   - `tokenizeVietnameseText` bảo toàn ngắt dòng thơ `\n`, tách dấu câu độc lập.
+   - `decomposeVietnameseWord` & `generateSpellingFormula` phân rã chuẩn 5 bước.
+3. **WSOLA 2.0 Runtime 8 mức tốc độ & Web Audio (`LessonPlayer` + `AudioDspProcessor`):**
+   - Kéo giãn thời lượng bảo toàn cao độ thuần TypeScript theo 8 mức kiểu YouTube (`0.5x` đến `1.2x`, mặc định `1.0x`), bộ đệm giải mã hữu hạn (100 clips) và dừng dứt khoát qua `AbortController`.
+4. **Giao diện Montessori tối giản ([ADR-005](./docs/decisions/ADR-005-montessori-minimalist-ui-design.md), [ADR-007](./docs/decisions/ADR-007-text-first-lesson-input-and-ocr-removal.md)):**
+   - Thanh điều hướng trên cùng gọn 2 nút (`Bé Đọc` | `Bảng Chữ Cái`).
+   - Nền giấy ngà `#FAF8F5`, nút chạm `>= 48px` (Fitts's Law), font `Mali` self-hosted `.woff2`.
 
 ---
 
 ## 2. Capability Map (Bản Đồ Năng Lực Hệ Thống)
 
 ```
-┌────────────────────────────────────────────────────────┐
-│                   GIAO DIỆN NGƯỜI DÙNG                 │
-│  [KidLearningPage]               [ParentLessonModal]   │
-│  ├── KidReaderBoard              ├── DirectTextInput   │
-│  ├── WordBubble (Poem/Lines)     └── OCR / Proofreader │
-│  ├── PhonicsBadgeModal (1-Touch)                       │
-│  └── KidControlBar (Play/Mode)                         │
-└──────────────────────────┬─────────────────────────────┘
-                           │
-┌──────────────────────────┴─────────────────────────────┐
-│                 TẦNG XỬ LÝ NGHIỆP VỤ                   │
-│  [core-parser]                 [audio-orchestrator]    │
-│  ├── vietnamesePhonics.ts       ├── AudioSpritePlayer   │
-│  ├── vietnameseRules.ts         └── LessonAudioSyncer   │
-│  └── tokenizeVietnameseText                            │
-└──────────────────────────┬─────────────────────────────┘
-                           │
-┌──────────────────────────┴─────────────────────────────┐
-│               SERVICE ABSTRACTION LAYER                │
-│  [IAudioStorage]               [ITtsService]           │
-│  ├── Client: AudioCacheService ├── Client: ZaloTts     │
-│  └── Future: BackendApiStorage └── Future: BackendTts  │
-│                                                        │
-│  [AudioEngine & DSP]                                   │
-│  ├── WebAudioEngine (Lookahead, Auto-Unlock Safari)   │
-│  ├── SpriteManager (Master 225 clips, In-Memory RAM)  │
-│  └── AudioDspProcessor (Smart Decay, Hann Window 12ms) │
-└────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────┐
+│                     GIAO DIỆN NGƯỜI DÙNG                       │
+│  [App Shell + AudioPreloadOverlay Gate]                        │
+│  ├── [KidLearningPage]                                         │
+│  │   ├── PhonicsKaraokeStage  ├── KidReaderBoard / WordBubble  │
+│  │   ├── PhonicsBadgeModal    ├── ParentLessonModal (Text-only)│
+│  │   └── KidControlBar (Play / Mode / 8 Speeds)                │
+│  └── [AlphabetLearningPage]                                    │
+│      ├── 29 Chữ Cái (LetterCard)   ├── 11 Âm Ghép              │
+│      ├── Bảng Vần (RimeCard)       └── Khay Ghép Vần (Tray)    │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+┌───────────────────────────────┴────────────────────────────────┐
+│                 TẦNG NGỮ ÂM & DỮ LIỆU ĐỌC                      │
+│  [core/parser]                     [core/data]                 │
+│  ├── vietnamesePhonics.ts          ├── grade1Lessons.ts        │
+│  ├── vietnameseRules.ts            ├── vietnameseAlphabet.ts   │
+│  └── vietnameseParser.ts           └── lessonStorage.ts        │
+└───────────────────────────────┬────────────────────────────────┘
+                                │
+┌───────────────────────────────┴────────────────────────────────┐
+│                 MỘT BỘ PHÁT & MỘT KHO ÂM THANH                 │
+│  [LessonPlayer.ts] ──► [AudioLibrary.ts]                       │
+│        │                     ├── componentSyllables.ts (177)   │
+│        │                     ├── pendingKeys.ts (13)           │
+│        ▼                     ├── vietnameseToneNormalize.ts    │
+│  [AudioDspProcessor]         └── [AudioCacheService (IDB v2)]  │
+│  (WSOLA 0.5x–1.2x)                 ▲                           │
+│        │                     [AudioBundleLoader + sw.ts]       │
+│        ▼                     (28 packs + syllables-index.json) │
+│  [WebAudioEngine] (Single AudioContext)                        │
+└────────────────────────────────────────────────────────────────┘
 ```
-
-| Module ID | Trách nhiệm chính | Phụ thuộc |
-|---|---|---|
-| `core-parser` | Phân rã ngữ âm chuẩn SGK (âm đầu, vần, thanh, công thức), tokenizer đa dòng bảo toàn thơ và dấu câu | Không |
-| `audio-dsp` | Xử lý tín hiệu PCM: gọt khoảng lặng mềm (pre-roll 25ms, decay tail 80ms), Hann window 12ms, chuẩn hóa âm lượng | Không |
-| `audio-engine` | Web Audio API singleton, Sprite slicing in-memory, lookahead scheduling 25ms, mobile audio unlock | `audio-dsp` |
-| `service-layer` | Interfaces trừu tượng cho Cache và TTS, hiện tại chạy IndexedDB & Client Zalo, sẵn sàng gắn Backend Server | `audio-engine` |
-| `ocr-pipeline` | In-browser OCR với Tesseract.js Web Worker tiếng Việt, Canvas preprocessor tăng tương phản, bộ lọc văn bản | `service-layer` |
-| `kid-parent-ui` | Giao diện thân thiện bé 6 tuổi, thơ ngắt dòng, 1-chạm ngữ âm, modal nạp bài phụ huynh 2 trong 1 | Tất cả modules trên |
 
 ---
 
 ## 3. Tech Stack & Dependencies
 
-- **Ngôn ngữ:** TypeScript 5.7+ (Strict mode, no implicit any).
-- **Frontend Framework:** React 18.3+ (Functional components, Hooks).
-- **Build Tool:** Vite 6.1+.
-- **Giao diện:** Tailwind CSS 3.4+, PostCSS, `lucide-react`.
-- **Âm thanh Client:** Web Audio API Native (`AudioContext`, `AudioBufferSourceNode`, `GainNode`).
-- **Kho âm thanh nền tảng:** 225 clip chuẩn SGK (`sprite-main.mp3`, `audio-map.json`).
-- **Lưu trữ ngoại tuyến Client:** IndexedDB (`AudioCacheService`) lưu vĩnh viễn âm thanh từ mới.
-- **Client OCR:** `tesseract.js` v7 running Web Worker (`vie`).
-- **Mở rộng tương lai (Optional Backend):** REST API endpoints (`/api/tts`, `/api/audio-cache`).
+- **Ngôn ngữ:** TypeScript `~5.7.2` (`strict`, `noUnusedLocals`, `noUnusedParameters`).
+- **Frontend Framework:** React `^18.3.1` (Functional components, Hooks).
+- **Build & PWA Tool:** Vite `^6.1.0`, `vite-plugin-pwa` `^2.0.0` (`injectManifest` với `src/sw.ts`), `workbox-precaching` `7.4.1`, `workbox-routing` `7.4.1`.
+- **Giao diện & Typography:** Tailwind CSS `^3.4.17`, PostCSS, `lucide-react`, font `Mali` self-hosted offline (`@fontsource/mali`).
+- **Âm thanh Client:** Web Audio API Native (`AudioContext`, `AudioBufferSourceNode`, `GainNode`) + WSOLA 2.0 thuần TypeScript.
+- **Kho âm thanh Offline:** 28 gói VietSyllables `.bin` (76.593.953 bytes, 12.086 tiếng) + `syllables-index.<hash>.json`, lưu bền vững trong IndexedDB (`audio_packs`, `DB_VERSION = 2`).
+- **Lưu trữ bài học Client:** `localStorage` (`tv1_active_lesson`).
 
 ---
 
 ## 4. Commands (Lệnh Thực Thi Chuẩn)
 
 ```bash
-# Cài đặt thư viện phụ thuộc
-npm install
+# Cài đặt thư viện phụ thuộc (Node.js >= 22.18)
+npm ci
 
-# Khởi chạy môi trường phát triển local (Vite dev server)
+# Tải và xác minh 28 gói âm thanh (từ AUDIO_PACKS_ARCHIVE_URL hoặc kho local)
+node scripts/ensure-audio-packs.js
+
+# Kiểm tra tính toàn vẹn 28 gói và 12.086 lát byte
+node scripts/verify-vietsyllables-packs.js
+
+# Khởi chạy môi trường phát triển local
 npm run dev
 
-# Kiểm tra kiểu TypeScript và đóng gói bản phát hành
-npm run build
-
-# Xem thử bản đóng gói production (preview)
-npm run preview
-
-# Chạy toàn bộ bộ kiểm thử tự động (Unit test suite)
+# Chạy toàn bộ bộ kiểm thử tự động (Node.js native test runner)
 npm test
 
-# Tái đóng gói Audio Sprite Master khi cập nhật danh mục âm thanh
-npm run build:sprite
+# Kiểm tra kiểu TypeScript và đóng gói production (kèm Service Worker)
+npm run build
+
+# Xem thử bản đóng gói production và kiểm thử offline
+npm run preview
 ```
 
 ---
 
-## 5. Project Structure (Cấu Trúc Thư Mục Chuẩn)
+## 5. Project Structure (Cấu Trúc Thư Mục Thực Tế)
 
 ```
 d:\Workspace\web_apps\app_hoc_danh_van
-├── SPEC.md                           # [Tài liệu này] Đặc tả kiến trúc và yêu cầu hệ thống
-├── danh_muc_am_thanh_lop_1.md        # Danh mục 198 âm vị chuẩn SGK Tiếng Việt 1
+├── AGENTS.md                         # Quy ước và ranh giới dự án cho agent
+├── README.md                         # Tài liệu tổng quan và luồng kỹ thuật hiện hành
+├── SPEC.md                           # [Tài liệu này] Đặc tả hệ thống v3.0.0
+├── danh_muc_am_thanh_lop_1.md        # Tài liệu tham khảo sư phạm âm vị lớp 1
+├── docs/
+│   ├── architecture.md               # Sơ đồ và hướng dẫn kiến trúc hợp nhất
+│   ├── audio_guide.md                # Ghi chú lịch sử về Sprite và TTS trước đây
+│   ├── bao_cao_giai_phap_cong_nghe.md# Tóm tắt giải pháp công nghệ (kèm banner phiên bản)
+│   ├── decisions/                    # ADR-001..ADR-007
+│   └── ideas/                        # Ý tưởng & đặc tả preload offline
 ├── tasks/
-│   ├── plan.md                       # Kế hoạch triển khai chi tiết
-│   └── todo.md                       # Danh sách task theo dõi tiến độ
+│   ├── plan.md                       # Kế hoạch triển khai theo từng đợt
+│   └── todo.md                       # Danh sách task và checklist nghiệm thu
 ├── public/
+│   ├── manifest.webmanifest
 │   └── audio/
-│       ├── audio-map.json            # Toạ độ start, end, duration 225 clips
-│       ├── sprite-main.mp3           # Audio Sprite Master chất lượng cao
-│       └── sprite-main.webm          # Audio Sprite Master tối ưu nén
-├── test/                             # Toàn bộ automated unit test suite
-│   ├── audio_pedagogy.test.js        # Test bóc tách ngữ âm & công thức đánh vần
-│   ├── audio_dsp_processor.test.js   # Test thuật toán gọt khoảng lặng & Hann windowing
-│   ├── ocr_sanitizer.test.js         # Test làm sạch văn bản và lọc số trang
-│   └── tokenizer.test.js             # Test ngắt dòng thơ và tách biệt dấu câu
+│       ├── syllables-index.<hash>.json # Chỉ mục 12.086 tiếng (gitignored, tải khi build)
+│       └── packs/v1/pack_*.bin       # 28 gói MP3 gốc (gitignored, tải khi build)
+├── raw-audio/
+│   ├── manifest.json                 # Danh sách 177 khóa đang phát (dùng cho test & sync)
+│   └── pending-rimes.json            # Danh sách 13 khóa chờ bổ sung mẫu
+├── scripts/
+│   ├── download-vietsyllables.js
+│   ├── ensure-audio-packs.js
+│   ├── pack-vietsyllables-bundle.js
+│   ├── sync-vietsyllables-to-raw.js
+│   └── verify-vietsyllables-packs.js
+├── test/                             # Bộ kiểm thử tự động (node --test)
 └── src/
-    ├── types/
-    │   └── index.ts                  # Toàn bộ TypeScript interfaces & service contracts
+    ├── types/index.ts
     ├── core/
-    │   ├── parser/
-    │   │   ├── vietnameseRules.ts    # Bảng chữ cái, 28 âm đầu, vần SGK, 6 thanh
-    │   │   ├── vietnamesePhonics.ts  # Logic bóc tách, tiếng đệm sắc, tokenizer đa dòng
-    │   │   └── vietnameseParser.ts   # Re-export facade
-    │   ├── audio/
-    │   │   ├── WebAudioEngine.ts     # AudioContext singleton, mobile unlock
-    │   │   ├── AudioDspProcessor.ts  # Bộ xử lý PCM mềm mại, smart decay 80ms
-    │   │   ├── SpriteManager.ts      # Quản lý RAM buffer, ngắt dứt khoát khi stop
-    │   │   ├── AudioSpritePlayer.ts  # Phát trơn, phát đánh vần, điều phối Karaoke
-    │   │   ├── AudioCacheService.ts  # Lưu trữ ngoại tuyến IndexedDB (IAudioStorage)
-    │   │   ├── ZaloTtsClient.ts      # Gọi TTS Zalo (ITtsService), sẵn sàng proxy Backend
-    │   │   └── LessonAudioSyncer.ts  # Đồng bộ âm bài đọc mới
-    │   └── ocr/
-    │       ├── tesseractService.ts   # Quản lý Web Worker Tesseract vie
-    │       ├── imagePreprocessor.ts  # Canvas filter (contrast + binarize)
-    │       └── textSanitizer.ts      # Làm sạch chữ nhận diện
+    │   ├── parser/                   # vietnameseRules.ts, vietnamesePhonics.ts, vietnameseParser.ts
+    │   ├── audio/                    # LessonPlayer.ts, AudioLibrary.ts, AudioBundleLoader.ts, ...
+    │   └── data/                     # grade1Lessons.ts, lessonStorage.ts, vietnameseAlphabet.ts
     ├── components/
-    │   ├── kid/
-    │   │   ├── KidReaderBoard.tsx    # Vùng hiển thị bài đọc (hỗ trợ dòng thơ & văn xuôi)
-    │   │   ├── WordBubble.tsx        # Thẻ từ 1-chạm, tách biệt dấu câu
-    │   │   └── PhonicsBadgeModal.tsx # Popup phóng to [Âm đầu]-[Vần]-[Thanh]
-    │   ├── parent/
-    │   │   ├── ParentLessonModal.tsx # Modal nạp bài 2 trong 1 (Dán chữ + Quét ảnh)
-    │   │   ├── CameraCapture.tsx     # Chụp ảnh trực tiếp từ camera
-    │   │   └── TextProofreader.tsx   # Khung sửa nhanh văn bản bài học
-    │   └── shared/
-    │       └── KidControlBar.tsx     # Nút Đọc/Dừng lớn, chọn chế độ, chỉnh tốc độ
+    │   ├── alphabet/                 # LetterCard.tsx, RimeCard.tsx, SoundBlendingTray.tsx
+    │   ├── kid/                      # KidReaderBoard.tsx, WordBubble.tsx, PhonicsBadgeModal.tsx, PhonicsKaraokeStage.tsx
+    │   ├── parent/                   # ParentLessonModal.tsx
+    │   └── shared/                   # AudioPreloadOverlay.tsx, KidControlBar.tsx
     ├── pages/
-    │   ├── KidLearningPage.tsx       # Màn hình học tập chính của bé
-    │   └── Playground.tsx            # Phòng thử nghiệm âm thanh & kiểm tra công thức
+    │   ├── KidLearningPage.tsx
+    │   └── AlphabetLearningPage.tsx
     ├── App.tsx
     ├── main.tsx
-    └── index.css
+    ├── index.css
+    └── sw.ts
 ```
 
 ---
 
-## 6. Code Style & Technical Conventions
+## 6. Code Conventions & Boundaries
 
 ### 6.1 Quy Chuẩn Lập Trình
-- Sử dụng **Named Exports** cho mọi components, classes và utilities.
-- Các hàm phân rã trong `core/parser` bắt buộc là **Pure Functions** (không side-effects).
-- Các module âm thanh trong `core/audio` tuân theo **Singleton Pattern** để chia sẻ duy nhất 1 instance `AudioContext`.
-- Không gọi Web Speech API (giọng đọc robot tiếng Việt mặc định của trình duyệt) vì phát âm sai phương pháp sư phạm tiểu học.
+- Sử dụng **Named Exports** cho components, classes và utilities (trừ export default ở `App.tsx`).
+- Các hàm trong `src/core/parser/` bắt buộc là **Pure Functions**.
+- Dùng duy nhất 1 `AudioContext` qua `WebAudioEngine`; chuyển tab hoặc bấm Dừng phải gọi `LessonPlayer.stop()`.
+- UI trẻ em tuân thủ Fitts's Law (`>= 48px`), font `Mali` self-hosted offline, không chứa nhãn `'vowel'`/`'consonant'` hay phiên âm `/{soundLabel}/` trong `AlphabetLearningPage.tsx` và `LetterCard.tsx`.
 
-### 6.2 Snippet Mẫu: Service Layer Contract & Phonics Tokenizer
-
-```typescript
-// src/types/index.ts - Hợp đồng trừu tượng sẵn sàng gắn Backend Server
-export interface IAudioStorage {
-  hasClip(key: string): Promise<boolean>;
-  getClip(key: string): Promise<ArrayBuffer | null>;
-  saveClip(key: string, data: ArrayBuffer, mimeType: string): Promise<void>;
-  clear(): Promise<void>;
-}
-
-export interface ITtsService {
-  synthesizeWord(word: string, speed?: number): Promise<ArrayBuffer>;
-}
-
-// Token hỗ trợ chuẩn ngắt dòng bài thơ
-export interface Token {
-  id: string;
-  text: string;
-  type: 'syllable' | 'punctuation' | 'space' | 'newline';
-  phonics?: PhonicsBreakdown;
-  isActive?: boolean;
-}
-```
+### 6.2 Ranh Giới Bắt Buộc
+- **Always:** Chạy `npm test` và `npm run build` trước khi hoàn tất; giữ đồng bộ `raw-audio/manifest.json`, `raw-audio/pending-rimes.json` và `src/core/audio/pendingKeys.ts`.
+- **Never:** Không dùng Web Speech API (`window.speechSynthesis`); không nuốt ký tự xuống dòng `\n` trong thơ; không gọi CDN font/TTS ngoài khi đang học offline; không xóa ADR lịch sử.
 
 ---
 
-## 7. Testing Strategy (Chiến Lược Kiểm Thử)
+## 7. Verification Criteria (Tiêu Chí Nghiệm Thu Nền Tảng)
 
-1. **Unit Testing Tự Động (Agent thực hiện bằng Node.js Native Test Runner):**
-   - Chạy lệnh: `npm test`
-   - Kiểm thử 100% các ca ngữ âm đặc biệt: vần khép tắc $p, t, c, ch$ với thanh nặng và tiếng đệm sắc (`giặt` $\rightarrow$ `giắt`, `học` $\rightarrow$ `hóc`, `vịt` $\rightarrow$ `vít`), vần `uyu` trong `khuỷu`.
-   - Kiểm thử thuật toán DSP: Cắt khoảng lặng với pre-roll an toàn, Hann windowing 12ms, bảo toàn năng lượng âm thanh.
-   - Kiểm thử Tokenizer: Đảm bảo ngắt dòng `\n` không bị nuốt, dấu câu được tách riêng khỏi từ.
-2. **Build TypeCheck & Lint (Agent thực hiện):**
-   - Chạy lệnh: `npm run build`
-   - Đảm bảo 0 lỗi TypeScript strict mode, bundle production sạch sẽ.
-3. **Kiểm Thử Trực Quan & Thẩm Âm (Người dùng nghiệm thu trên trình duyệt):**
-   - Nghe thử các từ mới phát ra từ loa điện thoại/máy tính để xác nhận không còn khô cứng.
-   - Kiểm tra bài thơ hiển thị xuống dòng từng câu dễ đọc cho trẻ.
-   - Thử dán văn bản và thử quét ảnh trang sách qua modal phụ huynh.
-
----
-
-## 8. Boundaries (Quy Chuẩn & Ranh Giới)
-
-### Always Do (Luôn luôn thực hiện)
-1. Luôn chạy `npm test` và `npm run build` trước khi hoàn tất mỗi phân hệ để bảo đảm 0 lỗi biên dịch và không gây hồi quy (regression).
-2. Khi cắt gọt âm thanh Zalo mới tải về, luôn giữ pre-roll tối thiểu 20ms và đuôi ngân tự nhiên 80ms để bảo toàn âm sắc người thật.
-3. Khi người dùng bấm **Dừng (Stop)**, phải ngắt âm thanh và hủy bỏ ngay các tác vụ tải ngầm (`setTimeout`, `pendingFetches`).
-4. Thiết kế giao diện nút bấm tối thiểu $48\text{px} \times 48\text{px}$ để bé chạm ngón tay thoải mái trên iPad/điện thoại.
-
-### Ask First (Phải hỏi ý kiến người dùng trước khi làm)
-1. Thay đổi danh mục 198 âm vị cốt lõi trong `danh_muc_am_thanh_lop_1.md`.
-2. Cài đặt thêm các thư viện NPM nặng ngoài những gói đã có trong `package.json`.
-3. Triển khai phần Backend Server thực tế (khi nào bạn yêu cầu làm backend thì mới tiến hành).
-
-### Never Do (Tuyệt đối không làm)
-1. **Không** dùng Web Speech API robot của trình duyệt để đọc từ thay thế giọng người thật.
-2. **Không** nuốt dấu ngắt dòng `\n` của các bài thơ tiếng Việt.
-3. **Không** gửi ảnh trang sách hoặc dữ liệu của bé ra các máy chủ bên ngoài không rõ nguồn gốc (bảo toàn nguyên tắc In-Browser OCR bảo mật).
-4. **Không** xóa các đoạn comment hoặc tài liệu sư phạm quan trọng trong codebase.
-
----
-
-## 9. Success Criteria (Tiêu Chí Nghiệm Thu Dự Án)
-
-- [ ] **SC-01 (Natural Audio Quality):** Chế độ đọc từng từ và đánh vần phát ra âm thanh tròn tiếng, tự nhiên, không bị cụt phụ âm đầu/đuôi, không còn cảm giác khô cứng.
-- [ ] **SC-02 (Poem Layout & Punctuation):** Các bài thơ 4 chữ, 5 chữ lớp 1 hiển thị xuống dòng ngay ngắn theo từng câu; dấu câu tách rời bong bóng từ của bé.
-- [ ] **SC-03 (Parent Lesson Input 2-in-1):** Phụ huynh có thể nạp bài bằng cả 2 cách (Dán văn bản trực tiếp hoặc Quét ảnh OCR) và sửa nhanh qua khung Proofreader.
-- [ ] **SC-04 (Clean State & Responsive Stop):** Khi bấm nút Dừng lại, âm thanh tắt êm ái trong 3ms, không bị hiện tượng tự động nhảy tiếp các từ sau đó.
-- [ ] **SC-05 (Backend-Ready Architecture):** Service Layer được module hóa theo interfaces rõ ràng, sẵn sàng cắm server backend mà không phải viết lại code UI.
-- [ ] **SC-06 (Code Hygiene & 100% Tests Pass):** Xóa bỏ component thừa `ControlBar.tsx`, dọn file tạm trong `scripts/`, `npm test` và `npm run build` pass 100%.
+- [x] **1 kho âm duy nhất 100% offline:** 28 gói VietSyllables (12.086 tiếng, SHA-256 hợp lệ), không phụ thuộc Zalo TTS hay Web Speech API.
+- [x] **Luồng nhập bài tối giản:** Chỉ nhập/dán văn bản trong `ParentLessonModal.tsx`, không có `tesseract.js`, mở lại được bài cũ từ `localStorage`.
+- [x] **Đầy đủ học liệu trong `Bảng Chữ Cái`:** Đủ 4 tab (`29 Chữ Cái`, `11 Âm Ghép`, `Bảng Vần`, `Khay Ghép Vần`), vẫn giữ thanh nav trên cùng 2 nút.
+- [x] **Typography chuẩn lớp 1 offline:** Font `Mali` self-hosted `.woff2` được precache bởi Service Worker (`dist/sw.js`).
+- [ ] **Nghiệm thu thực địa trước thi KHKT (Phase 5):** Thẩm âm & kiểm thử offline/nâng cấp trên iOS Safari, thiết bị thi thật và host phát hành.

@@ -1,5 +1,7 @@
 # Danh Mục Các Công Nghệ & Thuật Toán Nổi Bật
 
+> **Lưu ý ngữ cảnh lịch sử:** Số liệu bên dưới (282 mẫu Master Audio Sprite, 147 tests) thuộc phiên bản kiến trúc cũ (v2). Kiến trúc hiện hành sử dụng **1 kho offline 28 gói VietSyllables (12.086 âm tiết)** + WSOLA 2.0 runtime 8 mức tốc độ; xem chi tiết tại [README.md](../README.md), [SPEC.md](../SPEC.md) và [ADR-006](./decisions/ADR-006-unified-offline-vietsyllables-audio-library.md).
+
 * **Động cơ phân tích ngữ âm quyết định luận (Deterministic Phonics Engine):** Ứng dụng mô hình giải thuật tự động hữu hạn (Automata) bóc tách từ vựng thành công thức 5 bước chuẩn SGK Kết Nối Tri Thức trong $< 0.1\text{ms}$; xử lý chính xác quy tắc vần khép tắc ($p, t, c, ch$) qua bước đệm thanh Sắc (*"học"* $\to$ *"h - oc - hóc - nặng - học"*), đạt độ chính xác kiểm định tuyệt đối **147/147 tests (100%)**.
 * **Kiến trúc Master Audio Sprite & Truy cập con trỏ thời gian (Buffer Slices):** Toàn bộ 282 mẩu âm thanh chuẩn được đóng gói vào duy nhất một tệp (~1MB). Phát âm thanh trực tiếp qua con trỏ bộ đệm trong RAM với độ trễ phản hồi siêu tốc **$< 15\text{ms}$** (chạm là phát ngay) và **hoạt động ngoại tuyến 100%** không phụ thuộc Internet.
 * **Cơ chế quản lý bộ nhớ Web Audio & Tiết kiệm 70% RAM:** Tự động giải phóng buffer tổng ($30 - 60\text{MB}$ Float32 PCM) ngay sau khi trích xuất các mẩu âm con (`masterBuffer = null`), kết hợp xả êm GainNode trong $3\text{ms}$ và thu hồi toàn bộ Promise treo luồng (`activeResolvers`), triệt tiêu rò rỉ bộ nhớ và hiện tượng nổ màng loa.

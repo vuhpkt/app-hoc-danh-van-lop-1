@@ -1,5 +1,7 @@
 # DANH MỤC ÂM THANH TIẾNG VIỆT LỚP 1 (CHUẨN SGK KẾT NỐI TRI THỨC)
 
+> **Lưu ý tham chiếu:** Bảng bên dưới giữ nguyên giá trị tham khảo quy chuẩn ngữ âm sư phạm lớp 1 (còn ghi chú cách tạo TTS/Audio Sprite ở phiên bản trước). Hiện tại ứng dụng tra mẫu trực tiếp vào **28 gói VietSyllables** qua ánh xạ tại [componentSyllables.ts](./src/core/audio/componentSyllables.ts) và [ADR-006](./docs/decisions/ADR-006-unified-offline-vietsyllables-audio-library.md).
+
 > **Mục đích:** Bảng chuẩn danh mục âm thanh để script TTS tự động sinh file `.mp3` và đóng gói Audio Sprite, đảm bảo 100% chính xác ngữ âm sư phạm, loại bỏ triệt để âm rác và từ ma vô nghĩa.
 > **Quy chuẩn sư phạm quan trọng:**
 > - Các vần kết thúc bằng phụ âm tắc $p, t, c, ch$ là âm tiết khép tắc, trong tiếng Việt **chỉ đi với thanh Sắc và thanh Nặng**.
