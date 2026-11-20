@@ -453,4 +453,4 @@ Rà diff, tệp sinh ra, test và tài liệu đang được dùng. Đối chi�
 - [x] **Task 13:** Bổ sung Phase 6 vào `tasks/plan.md` và `tasks/todo.md`.
 - [x] **Task 14:** Cấu hình Service Worker tự kích hoạt bản mới (`registerType: 'autoUpdate'`, `skipWaiting`, `clients.claim()`, `controllerchange` reload trong `src/main.tsx`), kèm test trong `test/kid_ui_minimalist.test.js`.
 - [x] **Task 15:** Hỗ trợ đọc nối tiếp từ vị trí từ vừa chọn / vừa tạm dừng ở cả 2 chế độ (`spelling` & `fluent`) qua `LessonPlayer.resolveNextResumeIndex`, `startIndex` trong `playLesson` và `resumeWordIdx` trong `KidLearningPage.tsx`, kèm tests trong `test/kid_screen_sync.test.js`.
-- [ ] **Task 16:** Khởi động lại bản preview trên cổng `4173`, kiểm thử trực tiếp và cập nhật checklist tương tác cho người dùng.
+- [x] **Task 16:** Khởi động lại bản preview trên cổng `4173`, kiểm thử trực tiếp và cập nhật checklist tương tác cho người dùng.
