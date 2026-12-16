@@ -64,4 +64,14 @@ test('Minimalist UI & Pedagogical Design Standards', async (t) => {
     assert.match(mainTsx, /controllerchange/);
     assert.match(mainTsx, /location\.reload/);
   });
+
+  await t.test('5. AudioPreloadOverlay and SoundBlendingTray use plain parent-friendly Vietnamese without technical jargon', () => {
+    const preloadTsx = readText('src/components/shared/AudioPreloadOverlay.tsx');
+    const trayTsx = readText('src/components/alphabet/SoundBlendingTray.tsx');
+
+    for (const jargon of ['Offline Shell', 'App Shell', 'Service Worker', 'nhị phân', 'trang HTML', 'errorInfo.detail']) {
+      assert.ok(!preloadTsx.includes(jargon), `AudioPreloadOverlay should not show technical jargon "${jargon}"`);
+    }
+    assert.ok(!trayTsx.includes('Montessori Phonics Lab'), 'SoundBlendingTray heading should not include English technical subtitle');
+  });
 });

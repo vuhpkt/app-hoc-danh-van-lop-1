@@ -92,7 +92,7 @@ export const SoundBlendingTray: React.FC<SoundBlendingTrayProps> = ({ onSpeed = 
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-amber-950 flex items-center gap-2">
             <Wand2 className="w-6 h-6 text-amber-600" />
-            Khay Ghép Vần Tương Tác (Montessori Phonics Lab)
+            Khay Ghép Vần Tương Tác
           </h2>
           <p className="text-xs sm:text-sm text-stone-600 font-medium mt-0.5">
             Chọn 1 âm đầu + 1 vần để nghe cô giáo đánh vần bóc tách từng bước

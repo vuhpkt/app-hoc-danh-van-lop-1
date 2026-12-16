@@ -54,52 +54,45 @@ function ensureServiceWorkerRegistered(): Promise<void> {
   return swRegistrationPromise;
 }
 
-function getErrorGuidance(err: unknown): { title: string; detail: string; tip: string } {
+function getErrorGuidance(err: unknown): { title: string; tip: string } {
   if (err instanceof AudioBundleError) {
     switch (err.code) {
       case 'BLOCKED':
         return {
-          title: 'Kho âm thanh đang bị khóa bởi tab khác',
-          detail: err.message,
+          title: 'Kho âm thanh đang được dùng ở cửa sổ khác',
           tip: 'Vui lòng đóng các tab hoặc cửa sổ khác đang mở ứng dụng này rồi bấm "Thử lại".',
         };
       case 'QUOTA_EXCEEDED':
         return {
           title: 'Bộ nhớ thiết bị không đủ chỗ trống',
-          detail: err.message,
-          tip: `Ứng dụng cần khoảng ${formatBytesMiB(TOTAL_PACK_BYTES)} dung lượng trống để lưu 12.086 âm tiết offline. Hãy giải phóng thêm bộ nhớ hoặc thoát chế độ ẩn danh rồi thử lại.`,
+          tip: `Ứng dụng cần khoảng ${formatBytesMiB(TOTAL_PACK_BYTES)} dung lượng trống để lưu 12.086 âm tiết khi học không cần mạng. Hãy giải phóng thêm bộ nhớ hoặc thoát chế độ ẩn danh rồi thử lại.`,
         };
       case 'HTML_FALLBACK_RESPONSE':
         return {
-          title: 'Không tìm thấy tệp gói âm thanh trên máy chủ',
-          detail: err.message,
-          tip: 'Máy chủ trả về trang HTML thay vì gói âm thanh nhị phân. Hãy kiểm tra đường dẫn triển khai hoặc kết nối mạng.',
+          title: 'Không tải được dữ liệu âm thanh',
+          tip: 'Đường truyền hoặc máy chủ đang gặp sự cố. Hãy kiểm tra kết nối mạng rồi bấm "Thử lại".',
         };
       case 'SIZE_MISMATCH':
       case 'CHECKSUM_MISMATCH':
         return {
-          title: 'Gói âm thanh tải về chưa toàn vẹn',
-          detail: err.message,
-          tip: 'Các gói đã hợp lệ vẫn được giữ nguyên. Bấm "Thử lại" để tải tiếp phần còn thiếu.',
+          title: 'Gói âm thanh tải về chưa đầy đủ',
+          tip: 'Các phần đã tải xong vẫn được giữ nguyên. Bấm "Thử lại" để tải tiếp phần còn thiếu.',
         };
       case 'SERVICE_WORKER_ERROR':
         return {
-          title: 'Chế độ Offline App Shell chưa sẵn sàng',
-          detail: err.message,
-          tip: 'Ứng dụng cần kích hoạt Service Worker để chạy khi mất mạng. Hãy tải lại trang hoặc kiểm tra quyền bộ nhớ trình duyệt.',
+          title: 'Chế độ học khi không có mạng chưa sẵn sàng',
+          tip: 'Hãy tải lại trang hoặc kiểm tra kết nối mạng rồi thử lại.',
         };
       default:
         return {
-          title: 'Chưa thể hoàn tất tải kho âm thanh offline',
-          detail: err.message,
-          tip: 'Vui lòng kiểm tra kết nối Wi-Fi / 4G rồi bấm "Thử lại" — các gói đã tải xong sẽ được giữ lại.',
+          title: 'Chưa thể hoàn tất tải giọng đọc',
+          tip: 'Vui lòng kiểm tra kết nối Wi-Fi / 4G rồi bấm "Thử lại" — các phần đã tải xong sẽ được giữ lại.',
         };
     }
   }
 
   return {
-    title: 'Đã xảy ra lỗi khi chuẩn bị âm thanh',
-    detail: err instanceof Error ? err.message : 'Lỗi không xác định.',
+    title: 'Đã xảy ra lỗi khi chuẩn bị giọng đọc',
     tip: 'Hãy bấm "Thử lại" để tiếp tục.',
   };
 }
@@ -134,7 +127,7 @@ export function AudioPreloadOverlay({ onReady }: AudioPreloadOverlayProps) {
     swReady: false,
     fastPath: false,
   });
-  const [errorInfo, setErrorInfo] = useState<{ title: string; detail: string; tip: string } | null>(null);
+  const [errorInfo, setErrorInfo] = useState<{ title: string; tip: string } | null>(null);
   const [retryToken, setRetryToken] = useState(0);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -193,6 +186,7 @@ export function AudioPreloadOverlay({ onReady }: AudioPreloadOverlayProps) {
           return;
         }
         swRegistrationPromise = null;
+        console.warn('Audio preload failed:', err);
         setErrorInfo(getErrorGuidance(err));
         setStatus('error');
       }
@@ -218,12 +212,12 @@ export function AudioPreloadOverlay({ onReady }: AudioPreloadOverlayProps) {
 
   const phaseLabel =
     progress.phase === 'checking'
-      ? 'Đang kiểm tra kho âm thanh trên máy...'
+      ? 'Đang kiểm tra giọng đọc trên máy...'
       : progress.phase === 'waiting_sw'
-          ? 'Đang hoàn tất Offline App Shell (Service Worker)...'
+          ? 'Đang hoàn tất chế độ học không cần mạng...'
           : progress.phase === 'ready'
-            ? 'Kho 12.086 âm tiết & Offline Shell đã sẵn sàng!'
-            : `Đang tải kho âm tiết (${progress.completedPacks}/${progress.totalPacks} gói)...`;
+            ? 'Giọng đọc đã sẵn sàng để bé bắt đầu học!'
+            : `Đang tải giọng đọc (${progress.completedPacks}/${progress.totalPacks})...`;
 
   if (status === 'checking') {
     return (
@@ -234,7 +228,7 @@ export function AudioPreloadOverlay({ onReady }: AudioPreloadOverlayProps) {
       >
         <div className="flex items-center gap-3 bg-white px-5 py-3.5 rounded-2xl shadow-sm border border-amber-200/80 text-sm font-bold text-stone-700">
           <DownloadCloud className="w-5 h-5 text-amber-500 animate-pulse" />
-          <span>Đang kiểm tra kho âm thanh offline...</span>
+          <span>Đang chuẩn bị giọng đọc...</span>
         </div>
       </div>
     );
@@ -305,7 +299,7 @@ export function AudioPreloadOverlay({ onReady }: AudioPreloadOverlayProps) {
                   progress.swReady ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
                 }`}
               />
-              {progress.swReady ? 'Offline Shell sẵn sàng' : 'Đang kích hoạt Offline Shell'}
+              {progress.swReady ? 'Sẵn sàng học khi mất mạng' : 'Đang chuẩn bị học khi mất mạng'}
             </span>
           </div>
         </div>
@@ -314,7 +308,6 @@ export function AudioPreloadOverlay({ onReady }: AudioPreloadOverlayProps) {
         {status === 'error' && errorInfo && (
           <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2 text-left">
             <div className="text-sm font-extrabold text-rose-900">{errorInfo.title}</div>
-            <p className="text-xs text-rose-700 break-words">{errorInfo.detail}</p>
             <p className="text-xs text-rose-800 font-semibold">{errorInfo.tip}</p>
           </div>
         )}
