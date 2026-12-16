@@ -1,12 +1,16 @@
 import React from 'react';
 import { Token, ReadingMode } from '../../types/index.ts';
+import { getToneAriaLabel, type VisualTone } from '../../core/parser/toneDisplay.ts';
+import { ToneMarkGlyph } from './ToneMarkGlyph.tsx';
 
 interface WordBubbleProps {
   token: Token;
   isActive: boolean;
   readingMode: ReadingMode;
   subStepLabel?: string;
+  subStepTone?: VisualTone | null;
   onClick: (token: Token) => void;
+  onDoubleClick?: (token: Token) => void;
 }
 
 const WordBubbleComponent: React.FC<WordBubbleProps> = ({
@@ -14,7 +18,9 @@ const WordBubbleComponent: React.FC<WordBubbleProps> = ({
   isActive,
   readingMode,
   subStepLabel,
+  subStepTone,
   onClick,
+  onDoubleClick,
 }) => {
   // Nếu là dấu xuống dòng của bài thơ
   if (token.type === 'newline') {
@@ -37,9 +43,16 @@ const WordBubbleComponent: React.FC<WordBubbleProps> = ({
   return (
     <div className="relative inline-block my-1.5 mx-1 group">
       {/* Sub-step tooltip khi đang đánh vần theo nhịp: thanh lịch, không rung lắc */}
-      {isActive && readingMode === 'spelling' && subStepLabel && (
-        <div className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap bg-stone-900 text-amber-300 text-xs sm:text-sm font-black px-3 py-0.5 rounded-full shadow-md border border-stone-700 animate-fadeIn">
-          {subStepLabel}
+      {isActive && readingMode === 'spelling' && (subStepTone || subStepLabel) && (
+        <div
+          aria-label={subStepTone ? getToneAriaLabel(subStepTone) : undefined}
+          className="absolute -top-9 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap bg-stone-900 text-amber-300 text-xs sm:text-sm font-black px-3 py-0.5 rounded-full shadow-md border border-stone-700 animate-fadeIn flex items-center justify-center"
+        >
+          {subStepTone ? (
+            <ToneMarkGlyph tone={subStepTone} className="w-4 h-4 sm:w-5 sm:h-5" />
+          ) : (
+            subStepLabel
+          )}
           <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-stone-900 rotate-45" />
         </div>
       )}
@@ -48,6 +61,7 @@ const WordBubbleComponent: React.FC<WordBubbleProps> = ({
       <button
         type="button"
         onClick={() => onClick(token)}
+        onDoubleClick={() => onDoubleClick?.(token)}
         aria-label={`Từ ${token.text}, chạm để nghe đánh vần`}
         className={`relative px-4 py-2 sm:px-5 sm:py-2.5 rounded-2xl sm:rounded-3xl text-2xl sm:text-3xl md:text-4xl font-black transition-all duration-150 cursor-pointer select-none min-h-[48px] ${
           isActive
@@ -66,10 +80,12 @@ export const WordBubble = React.memo(WordBubbleComponent, (prev, next) => {
   return (
     prev.isActive === next.isActive &&
     prev.subStepLabel === next.subStepLabel &&
+    prev.subStepTone === next.subStepTone &&
     prev.readingMode === next.readingMode &&
     prev.token.text === next.token.text &&
     prev.token.type === next.token.type &&
-    prev.onClick === next.onClick
+    prev.onClick === next.onClick &&
+    prev.onDoubleClick === next.onDoubleClick
   );
 });
 

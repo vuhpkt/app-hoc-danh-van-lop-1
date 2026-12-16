@@ -454,3 +454,9 @@ Rà diff, tệp sinh ra, test và tài liệu đang được dùng. Đối chi�
 - [x] **Task 14:** Cấu hình Service Worker tự kích hoạt bản mới (`registerType: 'autoUpdate'`, `skipWaiting`, `clients.claim()`, `controllerchange` reload trong `src/main.tsx`), kèm test trong `test/kid_ui_minimalist.test.js`.
 - [x] **Task 15:** Hỗ trợ đọc nối tiếp từ vị trí từ vừa chọn / vừa tạm dừng ở cả 2 chế độ (`spelling` & `fluent`) qua `LessonPlayer.resolveNextResumeIndex`, `startIndex` trong `playLesson` và `resumeWordIdx` trong `KidLearningPage.tsx`, kèm tests trong `test/kid_screen_sync.test.js`.
 - [x] **Task 16:** Khởi động lại bản preview trên cổng `4173`, kiểm thử trực tiếp và cập nhật checklist tương tác cho người dùng.
+
+## Phase 7: Tối Giản Trực Quan Đánh Vần Chuẩn SGK Kết Nối Tri Thức & Sửa Tiếng Click Modal
+- [x] **Task 17:** Tạo helper thuần `src/core/parser/toneDisplay.ts` (`resolveToneFromStepLabel`, `getToneAriaLabel`, `getToneGlyphForStep`) và component SVG `src/components/kid/ToneMarkGlyph.tsx`, kèm test TDD `test/tone_mark_glyph.test.js`.
+- [x] **Task 18:** Bỏ nhãn nhỏ (`âm đầu`, `vần`, `tiếng`, `từ đọc`) và thay bước dấu bằng `ToneMarkGlyph` trên `PhonicsKaraokeStage.tsx`; đồng bộ tooltip `WordBubble.tsx` qua `KidReaderBoard.tsx` và `KidLearningPage.tsx`.
+- [x] **Task 19:** Gỡ hộp giải thích quy tắc và toàn bộ tiếng tích (`playClickSound`) trong `PhonicsBadgeModal.tsx`, giữ 3 ô pastel (`Âm đầu`, `Vần`, `Thanh`), hiển thị `—` khi khuyết âm đầu/thanh ngang và dùng `ToneMarkGlyph` cho dấu thanh.
+- [x] **Task 20:** Chạy đầy đủ `npm test`, `npm run build` và kiểm tra trực tiếp trên `vite preview` cổng `4173`.

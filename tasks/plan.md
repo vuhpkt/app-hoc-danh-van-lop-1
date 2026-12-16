@@ -131,3 +131,11 @@ Danh sách việc và điều kiện nghiệm thu nằm ở phần **Đơn giả
   1. Tự động kích hoạt Service Worker bản mới (`autoUpdate`, `skipWaiting`, `clients.claim()`, reload khi `controllerchange` có controller cũ) để không bị kẹt cache cũ.
   2. Hỗ trợ bấm *"Đọc cho bé nghe"* tiếp tục từ vị trí từ vừa click (`k + 1`, quay vòng ở cuối bài) hoặc từ vị trí vừa bấm *"Dừng lại"* trong cả 2 chế độ **Đánh vần** và **Đọc trơn**; nút `↺ Đọc lại từ đầu` và chọn bài mới đặt lại về đầu bài.
 - **Nhiệm vụ:** Tasks 13–16 (theo dõi trạng thái trong `tasks/todo.md`).
+
+## Phase 7: Tối Giản Trực Quan Đánh Vần Chuẩn SGK Kết Nối Tri Thức & Sửa Tiếng Click Modal
+
+- **Mục tiêu:**
+  1. Ở chế độ **Đọc trơn**, single-click giữ vị trí và phát âm từ; double-click mới mở `PhonicsBadgeModal`.
+  2. Chuẩn hóa hiển thị dấu thanh bằng ký hiệu SVG nét to rõ (`ToneMarkGlyph`) thay cho chữ (`sắc / huyền / hỏi / ngã / nặng`), bỏ nhãn phụ nhỏ (`âm đầu`, `vần`, `tiếng`, `từ đọc`) trên `PhonicsKaraokeStage` và bỏ khung giải thích quy tắc trong `PhonicsBadgeModal` (giữ 3 ô pastel kèm 3 tiêu đề `Âm đầu`, `Vần`, `Thanh`).
+  3. Gỡ bỏ tiếng tích (`audioManager.playClickSound()`) trước khi phát âm trong `PhonicsBadgeModal`.
+- **Nhiệm vụ:** Tasks 17–20 (theo dõi trạng thái trong `tasks/todo.md`).

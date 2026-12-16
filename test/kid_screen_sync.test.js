@@ -131,4 +131,16 @@ test('Kid Learning Screen & Audio Timing Sync', async (t) => {
     assert.match(pageCode, /startIdx/);
     assert.match(pageCode, /onReset=\{handleResetToStart\}/);
   });
+
+  await t.test('7. Fluent mode plays sample and keeps position on single-click, opening PhonicsBadgeModal only on double-click', () => {
+    const bubbleCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'kid', 'WordBubble.tsx'), 'utf-8');
+    const boardCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'kid', 'KidReaderBoard.tsx'), 'utf-8');
+    const pageCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'KidLearningPage.tsx'), 'utf-8');
+
+    assert.match(bubbleCode, /onDoubleClick=\{\(\)\s*=>\s*onDoubleClick\?\.\(token\)\}/);
+    assert.match(bubbleCode, /prev\.onDoubleClick\s*===\s*next\.onDoubleClick/);
+    assert.match(boardCode, /onDoubleClick=\{onTokenDoubleClick\}/);
+    assert.match(pageCode, /if\s*\(readingMode\s*===\s*'fluent'\)\s*\{[\s\S]*?setSelectedToken\(null\)[\s\S]*?LessonPlayer\.playSample/);
+    assert.match(pageCode, /handleTokenDoubleClick[\s\S]*?readingMode\s*!==\s*'fluent'[\s\S]*?setSelectedToken\(token\)/);
+  });
 });

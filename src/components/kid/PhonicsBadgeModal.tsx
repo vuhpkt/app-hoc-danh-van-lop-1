@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { X, Volume2, Play, Info } from 'lucide-react';
+import { X, Volume2, Play } from 'lucide-react';
 import { Token } from '../../types/index.ts';
 import { componentKey } from '../../core/audio/AudioLibrary.ts';
 import { LessonPlayer } from '../../core/audio/LessonPlayer.ts';
 import { audioManager } from '../../core/audio/AudioManager.ts';
 import { PENDING_COMPONENT_KEYS } from '../../core/audio/pendingKeys.ts';
+import { getToneAriaLabel, getToneGlyphForStep } from '../../core/parser/toneDisplay.ts';
+import { ToneMarkGlyph } from './ToneMarkGlyph.tsx';
 
 interface PhonicsBadgeModalProps {
   token: Token | null;
@@ -32,7 +34,6 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
   const handlePlaySpelling = () => {
     setIsPlaying(true);
     setAudioError(false);
-    audioManager.playClickSound();
     LessonPlayer.playLesson([{ text: phonics.clean, breakdown: phonics }], true, speed,
       (_word, step) => setActiveStepIdx(step),
       () => {
@@ -46,14 +47,12 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
 
   const handlePlaySingleSegment = (segment: string, component = true) => {
     reset();
-    audioManager.playClickSound();
     LessonPlayer.playSample(segment, speed, { component }, undefined, reportAudioError);
   };
 
   const handlePlayFluent = () => handlePlaySingleSegment(phonics.clean, false);
   const handlePlayFormulaStep = (step: number) => {
     reset();
-    audioManager.playClickSound();
     LessonPlayer.playSingleStep(phonics, step, speed, undefined, reportAudioError);
   };
 
@@ -99,7 +98,7 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
               Âm đầu
             </span>
             <span className="text-2xl font-black mt-0.5 group-hover:scale-105 transition-transform">
-              {phonics.initialConsonant || '∅'}
+              {phonics.initialConsonant || '—'}
             </span>
             <Volume2 className="w-3.5 h-3.5 text-sky-500 mt-0.5 opacity-60 group-hover:opacity-100" />
           </button>
@@ -141,14 +140,19 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
           <button
             type="button"
             onClick={() => handlePlaySingleSegment(phonics.toneName)}
+            aria-label={phonics.tone !== 'ngang' ? getToneAriaLabel(phonics.tone) : 'Thanh ngang'}
             className="flex flex-col items-center justify-center p-3 rounded-2xl bg-rose-50/80 hover:bg-rose-100/80 border border-rose-200 text-rose-950 transition-all cursor-pointer active:scale-95 group shadow-2xs"
           >
             <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">
               Thanh
             </span>
-            <span className="text-xl font-black mt-0.5 group-hover:scale-105 transition-transform">
-              {phonics.toneName}
-            </span>
+            {phonics.tone !== 'ngang' ? (
+              <ToneMarkGlyph tone={phonics.tone} className="w-7 h-7 mt-0.5 group-hover:scale-105 transition-transform" />
+            ) : (
+              <span className="text-2xl font-black mt-0.5 group-hover:scale-105 transition-transform">
+                —
+              </span>
+            )}
             <Volume2 className="w-3.5 h-3.5 text-rose-500 mt-0.5 opacity-60 group-hover:opacity-100" />
           </button>
         </div>
@@ -169,14 +173,16 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
               const isCurrent = activeStepIdx === idx;
               const resolvedKey = componentKey(step);
               const isPending = Boolean(resolvedKey && PENDING_COMPONENT_KEYS.has(resolvedKey));
+              const toneGlyph = getToneGlyphForStep(phonics, idx, step);
               return (
                 <button
                   key={idx}
                   type="button"
                   disabled={isPending}
                   title={isPending ? 'Chờ bổ sung âm thanh' : undefined}
+                  aria-label={toneGlyph ? getToneAriaLabel(toneGlyph) : undefined}
                   onClick={() => handlePlayFormulaStep(idx)}
-                  className={`px-3 py-1.5 rounded-xl font-black text-sm transition-all ${
+                  className={`inline-flex items-center justify-center px-3 py-1.5 rounded-xl font-black text-sm transition-all ${
                     isPending
                       ? 'bg-amber-50 text-amber-700 border border-amber-200 cursor-not-allowed opacity-80'
                       : isCurrent
@@ -184,7 +190,11 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
                       : 'cursor-pointer bg-white text-stone-800 border border-stone-200 hover:border-amber-300 hover:bg-amber-50/50'
                   }`}
                 >
-                  <span>{step}</span>
+                  {toneGlyph ? (
+                    <ToneMarkGlyph tone={toneGlyph} className="w-5 h-5" />
+                  ) : (
+                    <span>{step}</span>
+                  )}
                   {isPending && (
                     <span className="ml-1 text-[10px] font-bold text-amber-700">(Chờ bổ sung âm thanh)</span>
                   )}
@@ -193,14 +203,6 @@ export const PhonicsBadgeModal: React.FC<PhonicsBadgeModalProps> = ({ token, spe
             })}
           </div>
         </div>
-
-        {/* Giải thích quy tắc cho phụ huynh */}
-        {phonics.ruleDescription && (
-          <div className="flex items-start gap-2 p-3 bg-amber-50/50 border border-amber-200/60 rounded-xl text-xs text-amber-900">
-            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <p className="leading-relaxed font-medium text-[11px]">{phonics.ruleDescription}</p>
-          </div>
-        )}
 
         {audioError && <p role="status" className="text-sm text-rose-700">Không mở được mẫu âm. Hãy thử lại.</p>}
 

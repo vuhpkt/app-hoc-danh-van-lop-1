@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Token, ReadingMode } from '../../types/index.ts';
+import type { VisualTone } from '../../core/parser/toneDisplay.ts';
 import { WordBubble } from './WordBubble.tsx';
 
 interface KidReaderBoardProps {
@@ -8,8 +9,10 @@ interface KidReaderBoardProps {
   title: string;
   activeWordIndex: number;
   activeSubStepLabel?: string;
+  activeSubStepTone?: VisualTone | null;
   readingMode: ReadingMode;
   onTokenClick: (token: Token) => void;
+  onTokenDoubleClick?: (token: Token) => void;
 }
 
 export const KidReaderBoard: React.FC<KidReaderBoardProps> = React.memo(({
@@ -17,8 +20,10 @@ export const KidReaderBoard: React.FC<KidReaderBoardProps> = React.memo(({
   title,
   activeWordIndex,
   activeSubStepLabel,
+  activeSubStepTone,
   readingMode,
   onTokenClick,
+  onTokenDoubleClick,
 }) => {
   let wordCounter = -1;
 
@@ -62,7 +67,9 @@ export const KidReaderBoard: React.FC<KidReaderBoardProps> = React.memo(({
               isActive={isActive}
               readingMode={readingMode}
               subStepLabel={isActive ? activeSubStepLabel : undefined}
+              subStepTone={isActive ? activeSubStepTone : null}
               onClick={onTokenClick}
+              onDoubleClick={onTokenDoubleClick}
             />
           );
         })}

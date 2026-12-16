@@ -1,6 +1,8 @@
 import React from 'react';
 import { Volume2 } from 'lucide-react';
 import { Token } from '../../types/index.ts';
+import { getToneAriaLabel, getToneGlyphForStep } from '../../core/parser/toneDisplay.ts';
+import { ToneMarkGlyph } from './ToneMarkGlyph.tsx';
 
 export interface PhonicsKaraokeStageProps {
   token: Token | null;
@@ -11,33 +13,6 @@ export interface PhonicsKaraokeStageProps {
   onReplayWord?: () => void;
 }
 
-/**
- * Lấy nhãn gợi ý sư phạm bên dưới mỗi thẻ (tối giản, dễ hiểu cho trẻ lớp 1)
- */
-export function getStepPedagogicalLabel(stepIndex: number, totalSteps: number, toneName: string): string {
-  if (totalSteps === 5) {
-    switch (stepIndex) {
-      case 0: return 'âm đầu';
-      case 1: return 'vần';
-      case 2: return 'tiếng';
-      case 3: return 'dấu ' + toneName;
-      case 4: return 'từ đọc';
-      default: return '';
-    }
-  }
-
-  if (totalSteps === 3) {
-    switch (stepIndex) {
-      case 0: return 'âm đầu';
-      case 1: return 'vần';
-      case 2: return 'từ đọc';
-      default: return '';
-    }
-  }
-
-  return stepIndex === totalSteps - 1 ? 'từ đọc' : '';
-}
-
 export const PhonicsKaraokeStage: React.FC<PhonicsKaraokeStageProps> = ({
   token,
   activeStepIndex,
@@ -46,7 +21,6 @@ export const PhonicsKaraokeStage: React.FC<PhonicsKaraokeStageProps> = ({
 }) => {
   const phonics = token?.phonics;
   const formula = phonics?.spellingFormula || [];
-  const toneName = phonics?.toneName || 'ngang';
 
   if (!token || !phonics || formula.length === 0) {
     return (
@@ -94,7 +68,8 @@ export const PhonicsKaraokeStage: React.FC<PhonicsKaraokeStageProps> = ({
           const isActive = idx === activeStepIndex;
           const isPassed = activeStepIndex > idx && activeStepIndex >= 0;
           const isFinal = idx === formula.length - 1;
-          const roleLabel = getStepPedagogicalLabel(idx, formula.length, toneName);
+          const toneGlyph = getToneGlyphForStep(phonics, idx, step);
+          const accessibleLabel = toneGlyph ? `Nghe ${getToneAriaLabel(toneGlyph)}` : `Nghe âm "${step}"`;
 
           return (
             <React.Fragment key={`step-${idx}-${step}`}>
@@ -102,8 +77,9 @@ export const PhonicsKaraokeStage: React.FC<PhonicsKaraokeStageProps> = ({
                 type="button"
                 data-testid={`phonics-tile-${idx}`}
                 onClick={() => onStepClick?.(idx, step)}
-                title={`Nghe âm "${step}"`}
-                className={`relative min-w-[56px] sm:min-w-[64px] min-h-[62px] sm:min-h-[68px] px-3 py-1.5 rounded-2xl flex flex-col items-center justify-center transition-all duration-150 cursor-pointer select-none active:scale-95 ${
+                title={accessibleLabel}
+                aria-label={toneGlyph ? getToneAriaLabel(toneGlyph) : undefined}
+                className={`relative min-w-[56px] sm:min-w-[64px] min-h-[62px] sm:min-h-[68px] px-3 py-1.5 rounded-2xl flex items-center justify-center transition-all duration-150 cursor-pointer select-none active:scale-95 ${
                   isActive
                     ? 'bg-amber-400 text-stone-950 font-black shadow-sm ring-4 ring-amber-300 scale-105 -translate-y-0.5 z-10'
                     : isPassed
@@ -113,17 +89,11 @@ export const PhonicsKaraokeStage: React.FC<PhonicsKaraokeStageProps> = ({
                     : 'bg-white text-stone-800 border border-stone-200 hover:border-amber-300 hover:bg-amber-50/50 font-extrabold shadow-2xs'
                 }`}
               >
-                <span className="text-xl sm:text-2xl leading-none font-black">
-                  {step}
-                </span>
-
-                {roleLabel && (
-                  <span
-                    className={`text-[10px] mt-1 font-bold leading-none tracking-tight whitespace-nowrap ${
-                      isActive ? 'text-stone-950 font-black' : 'text-stone-400'
-                    }`}
-                  >
-                    {roleLabel}
+                {toneGlyph ? (
+                  <ToneMarkGlyph tone={toneGlyph} className="w-7 h-7 sm:w-8 sm:h-8" />
+                ) : (
+                  <span className="text-xl sm:text-2xl leading-none font-black">
+                    {step}
                   </span>
                 )}
               </button>

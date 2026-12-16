@@ -36,12 +36,15 @@ describe('PhonicsKaraokeStage Component & Montessori UI Standards', () => {
     assert.ok(content.includes('onReplayWord'), 'Phải có nút nghe lại cả từ');
   });
 
-  it('5. Cung cấp nhãn sư phạm tối giản cho chuỗi 5 bước (âm đầu, vần, tiếng, thanh, từ đọc)', () => {
+  it('5. Bỏ nhãn chữ rối mắt (âm đầu, vần, tiếng, từ đọc) và hiển thị ký hiệu dấu thanh SGK qua ToneMarkGlyph', () => {
     const content = fs.readFileSync(componentPath, 'utf-8');
-    assert.ok(content.includes('âm đầu'), 'Phải có nhãn âm đầu');
-    assert.ok(content.includes('vần'), 'Phải có nhãn vần');
-    assert.ok(content.includes('tiếng'), 'Phải có nhãn tiếng');
-    assert.ok(content.includes('từ đọc'), 'Phải có nhãn từ đọc');
+    assert.ok(!content.includes('getStepPedagogicalLabel'), 'Phải bỏ getStepPedagogicalLabel');
+    assert.ok(!content.includes('âm đầu'), 'Không hiển thị nhãn chữ âm đầu');
+    assert.ok(!content.includes("'vần'"), 'Không hiển thị nhãn chữ vần');
+    assert.ok(!content.includes("'tiếng'"), 'Không hiển thị nhãn chữ tiếng');
+    assert.ok(!content.includes('từ đọc'), 'Không hiển thị nhãn chữ từ đọc');
+    assert.ok(content.includes('ToneMarkGlyph'), 'Phải dùng ToneMarkGlyph cho ô dấu thanh');
+    assert.ok(content.includes('getToneGlyphForStep'), 'Phải dùng getToneGlyphForStep');
   });
 
   it('6. Option 1: Sân khấu PhonicsKaraokeStage được tích hợp phía TRÊN KidReaderBoard trong KidLearningPage', () => {
@@ -66,6 +69,37 @@ describe('PhonicsKaraokeStage Component & Montessori UI Standards', () => {
     assert.ok(pageContent.includes('activeSubStepIndex'), 'Phải quản lý state activeSubStepIndex');
     assert.ok(pageContent.includes('handleStageStepClick'), 'Phải có hàm tương tác 1-chạm handleStageStepClick');
     assert.ok(pageContent.includes('handleStageReplayWord'), 'Phải có hàm nghe lại từ handleStageReplayWord');
+  });
+
+  it('7. WordBubble hiển thị ToneMarkGlyph trên tooltip khi subStepTone có dấu thanh', () => {
+    const bubblePath = path.join(rootDir, 'src', 'components', 'kid', 'WordBubble.tsx');
+    const boardPath = path.join(rootDir, 'src', 'components', 'kid', 'KidReaderBoard.tsx');
+    const pagePath = path.join(rootDir, 'src', 'pages', 'KidLearningPage.tsx');
+
+    const bubbleCode = fs.readFileSync(bubblePath, 'utf-8');
+    const boardCode = fs.readFileSync(boardPath, 'utf-8');
+    const pageCode = fs.readFileSync(pagePath, 'utf-8');
+
+    assert.ok(bubbleCode.includes('subStepTone'), 'WordBubble phải nhận prop subStepTone');
+    assert.ok(bubbleCode.includes('<ToneMarkGlyph'), 'WordBubble tooltip phải render ToneMarkGlyph');
+    assert.ok(bubbleCode.includes('prev.subStepTone === next.subStepTone'), 'React.memo phải so sánh subStepTone');
+    assert.ok(boardCode.includes('activeSubStepTone'), 'KidReaderBoard phải truyền activeSubStepTone');
+    assert.ok(pageCode.includes('getToneGlyphForStep'), 'KidLearningPage phải tính activeSubStepTone bằng getToneGlyphForStep');
+  });
+
+  it('8. PhonicsBadgeModal bỏ hộp giải thích quy tắc, bỏ tiếng tích (playClickSound), giữ 3 ô pastel và dùng ký hiệu dấu SGK', () => {
+    const modalPath = path.join(rootDir, 'src', 'components', 'kid', 'PhonicsBadgeModal.tsx');
+    const modalCode = fs.readFileSync(modalPath, 'utf-8');
+
+    assert.ok(!modalCode.includes('ruleDescription'), 'Phải bỏ hộp giải thích quy tắc ruleDescription');
+    assert.ok(!modalCode.includes('playClickSound'), 'Phải bỏ tiếng click/tích trước khi phát âm trong modal');
+    assert.ok(modalCode.includes('Âm đầu'), 'Vẫn giữ tiêu đề nhỏ Âm đầu');
+    assert.ok(modalCode.includes('Vần'), 'Vẫn giữ tiêu đề nhỏ Vần');
+    assert.ok(modalCode.includes('Thanh'), 'Vẫn giữ tiêu đề nhỏ Thanh');
+    assert.ok(modalCode.includes('ToneMarkGlyph'), 'Phải dùng ToneMarkGlyph cho dấu thanh trong modal');
+    assert.ok(modalCode.includes('getToneGlyphForStep'), 'Phải dùng getToneGlyphForStep trong Các bước đánh vần');
+    assert.ok(!modalCode.includes("'∅'"), 'Không dùng ký tự ∅ khó hiểu cho học sinh lớp 1');
+    assert.ok(modalCode.includes("'—'"), 'Dùng dấu gạch ngang — cho phần không có âm đầu / thanh ngang');
   });
 });
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { PlusCircle, AlertCircle, BookOpen, PenLine } from 'lucide-react';
 import { Token, ReadingMode } from '../types/index.ts';
 import { tokenizeVietnameseText } from '../core/parser/vietnamesePhonics.ts';
+import { getToneGlyphForStep } from '../core/parser/toneDisplay.ts';
 import { LessonPlayer } from '../core/audio/LessonPlayer.ts';
 import { loadAudioIndex, resolveLearningSample } from '../core/audio/AudioLibrary.ts';
 import { audioManager } from '../core/audio/AudioManager.ts';
@@ -112,20 +113,32 @@ export const KidLearningPage: React.FC = () => {
     );
   };
 
-  const handleTokenClick = (token: Token) => {
-    handleStop();
-    setSelectedToken(token);
+  const updateTokenPosition = (token: Token) => {
     const syllableIndex = syllablesOnly.findIndex(item => item.id === token.id);
     if (syllableIndex !== -1) {
       setActiveWordIdx(syllableIndex);
       setResumeWordIdx(LessonPlayer.resolveNextResumeIndex(syllableIndex, syllablesOnly.length));
     }
+  };
+
+  const handleTokenClick = (token: Token) => {
+    handleStop();
+    updateTokenPosition(token);
     if (!token.phonics) return;
     if (readingMode === 'fluent') {
+      setSelectedToken(null);
       LessonPlayer.playSample(token.text, speed, undefined, undefined, reportAudioError);
     } else {
+      setSelectedToken(token);
       playSingleWord(token);
     }
+  };
+
+  const handleTokenDoubleClick = (token: Token) => {
+    if (readingMode !== 'fluent' || !token.phonics) return;
+    handleStop();
+    updateTokenPosition(token);
+    setSelectedToken(token);
   };
 
   const playSingleWord = (token: Token) => {
@@ -168,6 +181,10 @@ export const KidLearningPage: React.FC = () => {
     playSingleWord(currentStageToken);
   };
 
+
+  const activeSubStepTone = activeSubStepIndex >= 0
+    ? getToneGlyphForStep(currentStageToken?.phonics, activeSubStepIndex, activeSubStepLabel)
+    : null;
 
   return (
     <div className="min-h-screen bg-[#F8F6F1] p-3 sm:p-6 md:p-8 space-y-4 sm:space-y-5 max-w-4xl mx-auto transition-colors">
@@ -268,8 +285,10 @@ export const KidLearningPage: React.FC = () => {
         title={currentLesson.title}
         activeWordIndex={activeWordIdx}
         activeSubStepLabel={activeSubStepLabel}
+        activeSubStepTone={activeSubStepTone}
         readingMode={readingMode}
         onTokenClick={handleTokenClick}
+        onTokenDoubleClick={handleTokenDoubleClick}
       />
 
       {/* BẢNG ĐIỀU KHIỂN NỔI SIÊU GỌN (FLOATING CONTROL DOCK) */}
