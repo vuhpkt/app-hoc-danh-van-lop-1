@@ -36,15 +36,17 @@ describe('PhonicsKaraokeStage Component & Montessori UI Standards', () => {
     assert.ok(content.includes('onReplayWord'), 'Phải có nút nghe lại cả từ');
   });
 
-  it('5. Bỏ nhãn chữ rối mắt (âm đầu, vần, tiếng, từ đọc) và hiển thị ký hiệu dấu thanh SGK qua ToneMarkGlyph', () => {
+  it('5. Dùng giao diện 7d75d3e với nhãn (âm đầu, vần, tiếng, dấu, từ), bỏ tiêu đề Sân Khấu Đánh Vần', () => {
     const content = fs.readFileSync(componentPath, 'utf-8');
-    assert.ok(!content.includes('getStepPedagogicalLabel'), 'Phải bỏ getStepPedagogicalLabel');
-    assert.ok(!content.includes('âm đầu'), 'Không hiển thị nhãn chữ âm đầu');
-    assert.ok(!content.includes("'vần'"), 'Không hiển thị nhãn chữ vần');
-    assert.ok(!content.includes("'tiếng'"), 'Không hiển thị nhãn chữ tiếng');
-    assert.ok(!content.includes('từ đọc'), 'Không hiển thị nhãn chữ từ đọc');
-    assert.ok(content.includes('ToneMarkGlyph'), 'Phải dùng ToneMarkGlyph cho ô dấu thanh');
-    assert.ok(content.includes('getToneGlyphForStep'), 'Phải dùng getToneGlyphForStep');
+    assert.ok(content.includes('âm đầu'), 'Phải có nhãn âm đầu');
+    assert.ok(content.includes("'vần'"), 'Phải có nhãn vần');
+    assert.ok(content.includes("'tiếng'"), 'Phải có nhãn tiếng');
+    assert.ok(content.includes("return 'từ'"), 'Phải thay nhãn "từ đọc" bằng "từ"');
+    assert.ok(!content.includes('từ đọc'), 'Không được còn nhãn "từ đọc"');
+    assert.ok(!content.includes('Sân Khấu Đánh Vần'), 'Không hiển thị tiêu đề "Sân Khấu Đánh Vần"');
+    assert.ok(!content.includes('Karaoke từng bước'), 'Không hiển thị dòng "SGK Tiếng Việt 1 • Karaoke từng bước"');
+    assert.ok(content.includes('ArrowRight'), 'Phải dùng ArrowRight nối giữa các thẻ');
+    assert.ok(content.includes('from-amber-300 via-amber-400 to-amber-500'), 'Phải giữ hiệu ứng thẻ active màu vàng nổi bật 7d75d3e');
   });
 
   it('6. Option 1: Sân khấu PhonicsKaraokeStage được tích hợp phía TRÊN KidReaderBoard trong KidLearningPage', () => {
