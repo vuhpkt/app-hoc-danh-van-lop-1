@@ -49,7 +49,7 @@ describe('PhonicsKaraokeStage Component & Montessori UI Standards', () => {
     assert.ok(content.includes('from-amber-300 via-amber-400 to-amber-500'), 'Phải giữ hiệu ứng thẻ active màu vàng nổi bật 7d75d3e');
   });
 
-  it('6. Option 1: Sân khấu PhonicsKaraokeStage được tích hợp phía TRÊN KidReaderBoard trong KidLearningPage', () => {
+  it('6. Sân khấu PhonicsKaraokeStage được tích hợp phía DƯỚI KidReaderBoard trong KidLearningPage', () => {
     const pagePath = path.join(rootDir, 'src', 'pages', 'KidLearningPage.tsx');
     assert.ok(fs.existsSync(pagePath), 'Phải tồn tại file KidLearningPage.tsx');
     const pageContent = fs.readFileSync(pagePath, 'utf-8');
@@ -57,12 +57,12 @@ describe('PhonicsKaraokeStage Component & Montessori UI Standards', () => {
     // Kiểm tra import
     assert.ok(pageContent.includes("import { PhonicsKaraokeStage } from '../components/kid/PhonicsKaraokeStage.tsx'"), 'Phải import PhonicsKaraokeStage');
 
-    // Kiểm tra vị trí: Sân khấu nằm TRƯỚC KidReaderBoard trong JSX
+    // Kiểm tra vị trí: Sân khấu nằm SAU (phía dưới) KidReaderBoard trong JSX
     const stageIndex = pageContent.indexOf('<PhonicsKaraokeStage');
     const boardIndex = pageContent.indexOf('<KidReaderBoard');
     assert.ok(stageIndex !== -1, 'Phải có <PhonicsKaraokeStage trong JSX');
     assert.ok(boardIndex !== -1, 'Phải có <KidReaderBoard trong JSX');
-    assert.ok(stageIndex < boardIndex, 'Option 1: PhonicsKaraokeStage phải đặt TRƯỚC (phía trên) KidReaderBoard');
+    assert.ok(stageIndex > boardIndex, 'PhonicsKaraokeStage phải đặt SAU (phía dưới) KidReaderBoard');
 
     // Kiểm tra hiển thị khi readingMode === "spelling"
     assert.ok(pageContent.includes("readingMode === 'spelling' && ("), 'Sân khấu phải hiển thị khi ở chế độ spelling');

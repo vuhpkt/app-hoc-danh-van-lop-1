@@ -267,18 +267,6 @@ export const KidLearningPage: React.FC = () => {
         </div>
       )}
 
-      {/* SÂN KHẤU ĐÁNH VẦN KARAOKE (OPTION 1: PHÍA TRÊN BÀI ĐỌC) */}
-      {readingMode === 'spelling' && (
-        <PhonicsKaraokeStage
-          token={currentStageToken}
-          activeStepIndex={activeSubStepIndex}
-          activeStepLabel={activeSubStepLabel}
-          isPlaying={isPlaying}
-          onStepClick={handleStageStepClick}
-          onReplayWord={handleStageReplayWord}
-        />
-      )}
-
       {/* BẢNG BÀI ĐỌC (TRANG SÁCH GIẤY NGÀ ẤM ÁP) */}
       <KidReaderBoard
         tokens={tokens}
@@ -290,6 +278,18 @@ export const KidLearningPage: React.FC = () => {
         onTokenClick={handleTokenClick}
         onTokenDoubleClick={handleTokenDoubleClick}
       />
+
+      {/* SÂN KHẤU ĐÁNH VẦN KARAOKE (PHÍA DƯỚI BÀI ĐỌC) */}
+      {readingMode === 'spelling' && (
+        <PhonicsKaraokeStage
+          token={currentStageToken}
+          activeStepIndex={activeSubStepIndex}
+          activeStepLabel={activeSubStepLabel}
+          isPlaying={isPlaying}
+          onStepClick={handleStageStepClick}
+          onReplayWord={handleStageReplayWord}
+        />
+      )}
 
       {/* BẢNG ĐIỀU KHIỂN NỔI SIÊU GỌN (FLOATING CONTROL DOCK) */}
       <KidControlBar
