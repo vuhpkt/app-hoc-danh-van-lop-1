@@ -241,12 +241,14 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.deepEqual(blendCa.audioSteps, ['am_dau__c', 'van__a', 'ca']);
   });
 
-  await t.test('12. UI Integration: AlphabetLearningPage nối tab Bảng Vần (RimeCard) với RIME_CATEGORIES và dọn dừng khi đổi tab', () => {
+  await t.test('12. UI Integration: AlphabetLearningPage chỉ giữ 2 tab (29 Chữ Cái & 11 Âm Ghép) và dọn dừng khi đổi tab', () => {
     const pageCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'AlphabetLearningPage.tsx'), 'utf-8');
-    assert.match(pageCode, /import\s*\{[^}]*RIME_CATEGORIES[^}]*\}\s*from/);
-    assert.match(pageCode, /import\s*\{[^}]*RimeCard[^}]*\}\s*from/);
-    assert.ok(pageCode.includes("'rimes'"), "AlphabetLearningPage phải hỗ trợ tab 'rimes'");
-    assert.ok(pageCode.includes('<RimeCard'), 'AlphabetLearningPage phải render component RimeCard');
+    assert.ok(pageCode.includes("'letters'"), "AlphabetLearningPage phải hỗ trợ tab 'letters'");
+    assert.ok(pageCode.includes("'compounds'"), "AlphabetLearningPage phải hỗ trợ tab 'compounds'");
+    assert.ok(!pageCode.includes("'rimes'"), "AlphabetLearningPage không còn tab 'rimes'");
+    assert.ok(!pageCode.includes("'blending'"), "AlphabetLearningPage không còn tab 'blending'");
+    assert.doesNotMatch(pageCode, /import\s*\{[^}]*RimeCard[^}]*\}\s*from/);
+    assert.ok(!pageCode.includes('<RimeCard'), 'AlphabetLearningPage không render RimeCard');
     assert.ok(pageCode.includes('LessonPlayer.stop()'), 'AlphabetLearningPage phải dừng phát khi đổi tab');
 
     const rimeCardCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'alphabet', 'RimeCard.tsx'), 'utf-8');
@@ -279,15 +281,12 @@ test('Vietnamese Alphabet & Phonics Lab Data Integrity (TDD)', async (t) => {
     assert.match(capturedError.message, /AudioContext unavailable/);
   });
 
-  await t.test('14. UI Integration: AlphabetLearningPage nối tab Khay Ghép Vần (SoundBlendingTray) và giữ top nav 2 màn hình', () => {
+  await t.test('14. UI Integration: AlphabetLearningPage không hiển thị Bảng Vần / Khay Ghép Vần và giữ top nav 2 màn hình', () => {
     const pageCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'AlphabetLearningPage.tsx'), 'utf-8');
-    assert.match(pageCode, /import\s*\{[^}]*SoundBlendingTray[^}]*\}\s*from/);
-    assert.ok(pageCode.includes("'blending'"), "AlphabetLearningPage phải hỗ trợ tab 'blending'");
-    assert.ok(pageCode.includes('<SoundBlendingTray'), 'AlphabetLearningPage phải render component SoundBlendingTray');
-
-    const trayCode = fs.readFileSync(path.join(rootDir, 'src', 'components', 'alphabet', 'SoundBlendingTray.tsx'), 'utf-8');
-    assert.ok(trayCode.includes('Không mở được mẫu âm'), 'SoundBlendingTray phải hiển thị thông báo lỗi khi phát thất bại');
-    assert.ok(trayCode.includes('min-h-[48px]'), 'Nút chính trên SoundBlendingTray phải đạt tối thiểu 48px');
+    assert.doesNotMatch(pageCode, /import\s*\{[^}]*SoundBlendingTray[^}]*\}\s*from/);
+    assert.ok(!pageCode.includes('<SoundBlendingTray'), 'AlphabetLearningPage không render SoundBlendingTray');
+    assert.ok(!pageCode.includes('Bảng Vần'), 'AlphabetLearningPage không hiển thị Bảng Vần');
+    assert.ok(!pageCode.includes('Khay Ghép Vần'), 'AlphabetLearningPage không hiển thị Khay Ghép Vần');
 
     const appCode = fs.readFileSync(path.join(rootDir, 'src', 'App.tsx'), 'utf-8');
     assert.match(appCode, /useState<'reader'\s*\|\s*'alphabet'>/);
